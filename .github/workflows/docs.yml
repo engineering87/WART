@@ -12,6 +12,7 @@ on:
       - 'assets/**'
       - 'src/WART-Core/**'
       - 'dotnet-tools.json'
+      - 'global.json'
       - '.github/workflows/docs.yml'
   pull_request:
     branches:
@@ -21,6 +22,7 @@ on:
       - 'assets/**'
       - 'src/WART-Core/**'
       - 'dotnet-tools.json'
+      - 'global.json'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -41,7 +43,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Restore tools
         run: dotnet tool restore

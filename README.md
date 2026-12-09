@@ -336,12 +336,11 @@ dotnet docfx docs/docfx.json --serve
 ```
 
 ## 🤝 Contributing
-Contributions are welcome! Steps to get started:
+Contributions are welcome! Please read the [contributing guide](https://github.com/engineering87/WART/blob/develop/CONTRIBUTING.md) for the development setup, the pull request checklist and the commit message conventions.
 
- * [Set up Git](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)
- * [Fork the repository](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo)
- * [Open an issue](https://github.com/engineering87/WART/issues) if you find a bug or have a suggestion
- * Submit a pull request. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) and are checked by commitlint.
+ * [Open an issue](https://github.com/engineering87/WART/issues/new/choose) if you find a bug or have a suggestion
+ * Report security vulnerabilities privately, as described in the [security policy](https://github.com/engineering87/WART/blob/develop/SECURITY.md)
+ * Submit a pull request against the `develop` branch
 
 ## 📄 License
 WART is available under the [MIT License](https://github.com/engineering87/WART/blob/develop/LICENSE).

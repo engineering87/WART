@@ -13,6 +13,20 @@
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
+  <!-- Quality gates -->
+  <PropertyGroup>
+    <!-- The library builds without warnings: keep it that way. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Report known vulnerabilities in direct and transitive dependencies during restore. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- Fail the pack when the public API breaks compatibility with the baseline release.
+         After publishing a new major version, move the baseline to it. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>7.1.0</PackageValidationBaselineVersion>
+  </PropertyGroup>
+
   <!-- Package metadata -->
   <PropertyGroup>
     <PackageId>WART-Core</PackageId>
