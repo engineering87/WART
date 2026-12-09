@@ -14,6 +14,8 @@
   <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/v/WART-Core?logo=nuget&label=NuGet" alt="NuGet version"></a>
   <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/dt/WART-Core?label=downloads" alt="NuGet downloads"></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet" alt=".NET 10">
+  <a href="https://github.com/engineering87/WART/actions/workflows/codeql.yml"><img src="https://github.com/engineering87/WART/actions/workflows/codeql.yml/badge.svg?branch=develop" alt="CodeQL"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/engineering87/WART"><img src="https://api.scorecard.dev/projects/github.com/engineering87/WART/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://github.com/engineering87/WART/blob/develop/LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="License: MIT"></a>
   <a href="https://github.com/engineering87/WART/issues"><img src="https://img.shields.io/github/issues/engineering87/WART" alt="Open issues"></a>
   <a href="https://github.com/engineering87/WART"><img src="https://img.shields.io/github/stars/engineering87/WART?style=social" alt="GitHub stars"></a>
