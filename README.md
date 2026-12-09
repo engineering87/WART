@@ -1,27 +1,31 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo.svg">
     <img src="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo.png" alt="WART - WebAPI Real Time" width="300">
   </picture>
+</h1>
+
+<p align="center">
+  <strong>Turn your ASP.NET Core Web API calls into real-time SignalR events.</strong>
 </p>
 
-# WART - WebAPI Real Time
+<p align="center">
+  <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/v/WART-Core?logo=nuget&label=NuGet" alt="NuGet version"></a>
+  <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/dt/WART-Core?label=downloads" alt="NuGet downloads"></a>
+  <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet" alt=".NET 10">
+  <a href="https://github.com/engineering87/WART/blob/develop/LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/engineering87/WART/issues"><img src="https://img.shields.io/github/issues/engineering87/WART" alt="Open issues"></a>
+  <a href="https://github.com/engineering87/WART"><img src="https://img.shields.io/github/stars/engineering87/WART?style=social" alt="GitHub stars"></a>
+  <a href="https://github.com/sponsors/engineering87"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink" alt="Sponsor"></a>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Nuget](https://img.shields.io/nuget/v/WART-Core?style=plastic)](https://www.nuget.org/packages/WART-Core)
-![NuGet Downloads](https://img.shields.io/nuget/dt/WART-Core)
-[![issues - wart](https://img.shields.io/github/issues/engineering87/WART)](https://github.com/engineering87/WART/issues)
-[![stars - wart](https://img.shields.io/github/stars/engineering87/WART?style=social)](https://github.com/engineering87/WART)
-[![Sponsor me](https://img.shields.io/badge/Sponsor-❤-pink)](https://github.com/sponsors/engineering87)
-
-WART is a lightweight C# .NET library that forwards your Web API calls directly to a SignalR hub.
-It works with both **Controllers** and **Minimal APIs**, broadcasting structured events with request and response details in **real time**.
+WART is a lightweight .NET library that forwards your Web API calls to a SignalR hub.
+It works with both **Controllers** and **Minimal APIs**: every call becomes a structured event with request and response details, delivered to connected clients in **real time**.
 Hubs are protected with **JWT** or **Cookie** authentication.
 
 ## 📑 Table of Contents
 - [Features](#-features)
-- [Requirements](#-requirements)
 - [Installation](#-installation)
 - [How It Works](#-how-it-works)
 - [Quick Start (JWT)](#-quick-start-jwt)
@@ -48,17 +52,14 @@ Hubs are protected with **JWT** or **Cookie** authentication.
 - Group-targeted dispatching with `[GroupWart("group")]` / `.WartGroup("group")`.
 - Background, channel-based delivery with bounded memory and automatic retries.
 
-## 📋 Requirements
-- .NET 10 (ASP.NET Core 10) or later.
-
 ## 📦 Installation
-Install from **NuGet**:
+WART 8.x targets **.NET 10** (ASP.NET Core 10). Install it from [NuGet](https://www.nuget.org/packages/WART-Core):
 
 ```bash
 dotnet add package WART-Core
 ```
 
-## ⚙️ How It Works
+## 🔧 How It Works
 **Controllers:** WART overrides `OnActionExecuting` and `OnActionExecuted` in a base controller.
 **Minimal APIs:** WART uses an `IEndpointFilter` (`WartEndpointFilter`).
 
@@ -89,6 +90,13 @@ var app = builder.Build();
 app.UseWartMiddleware(HubType.JwtAuthentication);
 
 app.Run();
+```
+
+During development, store the key with [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets):
+
+```bash
+dotnet user-secrets init
+dotnet user-secrets set "Wart:JwtKey" "<a random string of at least 32 characters>"
 ```
 
 Extend your API controllers from `WartControllerJwt`:
@@ -266,7 +274,7 @@ public ActionResult<TestEntity> Post([FromBody] TestEntity entity)
 Only clients connected to that group receive the event; actions without `[GroupWart]` are broadcast to all clients.
 Group subscription requires an **authenticated** connection (JWT or Cookie hub). Any authenticated client can join any group, so do not use groups as an authorization boundary.
 
-## 📬 Delivery Semantics
+## 🚚 Delivery Semantics
 - Events are queued in memory and sent by a background worker, so API responses are never delayed by SignalR.
 - While no client is connected, events are kept in the queue and delivered when the first client connects.
 - The queue holds at most **10,000** events; when it is full the **oldest** events are dropped.
@@ -288,7 +296,7 @@ WART broadcasts request arguments, response bodies, paths and client IP addresse
 | Cookie | `WartHubCookie` | `WartControllerCookie` | ✅ Recommended |
 | No authentication | `WartHub` | `WartController` | ⚠️ Obsolete, local development only |
 
-## ⬆️ Upgrading to 8.0
+## 🔄 Upgrading to 8.0
 Version 8.0 contains security hardening and bug fixes with these breaking changes:
 
 - `WartEvent` can now be deserialized with `System.Text.Json` on the client (it previously failed).
@@ -302,7 +310,7 @@ Version 8.0 contains security hardening and bug fixes with these breaking change
 - The event queue is bounded (10,000 events, oldest dropped).
 - Event payloads are no longer logged, and successful sends are logged at `Debug` instead of `Information`.
 
-## 🛠️ Building and Testing
+## 🧪 Building and Testing
 
 ```bash
 dotnet build src/WART-WebApiRealTime.sln

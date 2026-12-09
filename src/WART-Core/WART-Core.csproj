@@ -1,23 +1,47 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Build -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>WART_Core</RootNamespace>
+    <AssemblyName>WART-Core</AssemblyName>
+    <Version>8.0.0</Version>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <!-- Ship XML docs so consumers get IntelliSense; not every public member is documented yet. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <!-- Package metadata -->
+  <PropertyGroup>
+    <PackageId>WART-Core</PackageId>
+    <Title>WART - WebAPI Real Time</Title>
+    <Product>WART</Product>
     <Authors>Francesco Del Re</Authors>
     <Company>Francesco Del Re</Company>
-    <Description>Transforms REST APIs into SignalR events, bringing real-time interaction to your applications</Description>
     <Copyright>Copyright (c) 2019-2026 Francesco Del Re</Copyright>
-    <PackageProjectUrl>https://github.com/engineering87/WART</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/engineering87/WART</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <Description>Forwards ASP.NET Core Web API calls (Controllers and Minimal APIs) to SignalR hubs as real-time events with request and response details. Hubs are secured with JWT or Cookie authentication.</Description>
     <PackageTags>signalr;realtime;real-time;webapi;rest;aspnetcore;minimal-api;events;websocket;jwt</PackageTags>
-    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
-    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-    <PackageLicenseExpression></PackageLicenseExpression>
-    <Version>8.0.0</Version>
+    <PackageProjectUrl>https://github.com/engineering87/WART</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <!-- Source Link and symbols (the .NET SDK includes Source Link for GitHub) -->
+  <PropertyGroup>
+    <RepositoryUrl>https://github.com/engineering87/WART</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(TF_BUILD)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,23 +50,12 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Duende.AspNetCore.Authentication.OAuth2Introspection" Version="7.0.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\icon.png">
-      <Pack>True</Pack>
-      <PackagePath></PackagePath>
-    </None>
-    <None Include="..\..\README.md">
-      <Pack>True</Pack>
-      <PackagePath>\</PackagePath>
-    </None>
-    <None Include="..\LICENSE.txt">
-      <Pack>True</Pack>
-      <PackagePath></PackagePath>
-    </None>
+    <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
