@@ -1,11 +1,17 @@
 // (c) 2024-2026 Francesco Del Re <francesco.delre.87@gmail.com>
 // This code is licensed under MIT license (see LICENSE.txt for details)
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using WART_Core.Entity;
+using WART_Core.Helpers;
 using WART_Core.Services;
 
 namespace WART_Core.Filters
@@ -29,12 +35,9 @@ namespace WART_Core.Filters
                 return await next(context);
             }
 
-            // Capture request arguments as a dictionary.
-            var requestArgs = new Dictionary<string, object>();
-            for (int i = 0; i < context.Arguments.Count; i++)
-            {
-                requestArgs[$"arg{i}"] = context.Arguments[i];
-            }
+            // Capture request arguments, using the handler's parameter names when available
+            // and skipping injected services / infrastructure values.
+            var requestArgs = CaptureArguments(context, metadata);
 
             // Invoke the next filter/handler.
             var result = await next(context);
@@ -66,6 +69,44 @@ namespace WART_Core.Filters
             }
 
             return result;
+        }
+
+        private static Dictionary<string, JsonNode> CaptureArguments(
+            EndpointFilterInvocationContext context,
+            EndpointMetadataCollection metadata)
+        {
+            var parameters = metadata?.GetMetadata<MethodInfo>()?.GetParameters();
+            var useParameterInfo = parameters is not null && parameters.Length == context.Arguments.Count;
+            var isService = context.HttpContext.RequestServices?.GetService(typeof(IServiceProviderIsService)) as IServiceProviderIsService;
+
+            var raw = new List<KeyValuePair<string, object>>(context.Arguments.Count);
+            var skipped = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < context.Arguments.Count; i++)
+            {
+                var parameter = useParameterInfo ? parameters[i] : null;
+                var name = string.IsNullOrEmpty(parameter?.Name) ? $"arg{i}" : parameter.Name;
+
+                if (parameter is not null && IsServiceParameter(parameter, isService))
+                {
+                    skipped.Add(name);
+                }
+
+                raw.Add(new KeyValuePair<string, object>(name, context.Arguments[i]));
+            }
+
+            return RequestArgumentsHelper.BuildSnapshot(raw, (name, _) => skipped.Contains(name));
+        }
+
+        private static bool IsServiceParameter(ParameterInfo parameter, IServiceProviderIsService isService)
+        {
+            if (parameter.GetCustomAttributes(inherit: true).OfType<IFromServiceMetadata>().Any())
+                return true;
+
+            if (RequestArgumentsHelper.IsInfrastructureType(parameter.ParameterType))
+                return true;
+
+            return isService?.IsService(parameter.ParameterType) == true;
         }
     }
 }

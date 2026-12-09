@@ -14,8 +14,15 @@ namespace WART_Core.Helpers
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             PropertyNameCaseInsensitive = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            // Avoid losing the whole payload when an object graph contains cycles.
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
         };
+
+        /// <summary>
+        /// The shared serializer options used by WART.
+        /// </summary>
+        internal static JsonSerializerOptions Options => DefaultOptions;
 
         /// <summary>
         /// Serializes the given object to a JSON string using default serialization options.

@@ -65,6 +65,54 @@ namespace WART_Tests.Controllers
         }
 
         [Fact]
+        public void Request_Payload_Excludes_CancellationToken_And_Service_Parameters()
+        {
+            var services = new ServiceCollection();
+            var queue = new WartEventQueueService();
+            services.AddSingleton(queue);
+            var http = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+            http.Request.Method = "POST";
+
+            var descriptor = new ControllerActionDescriptor
+            {
+                Parameters =
+                [
+                    new Microsoft.AspNetCore.Mvc.Abstractions.ParameterDescriptor { Name = "id", ParameterType = typeof(int) },
+                    new Microsoft.AspNetCore.Mvc.Abstractions.ParameterDescriptor
+                    {
+                        Name = "svc",
+                        ParameterType = typeof(object),
+                        BindingInfo = new Microsoft.AspNetCore.Mvc.ModelBinding.BindingInfo
+                        {
+                            BindingSource = Microsoft.AspNetCore.Mvc.ModelBinding.BindingSource.Services
+                        }
+                    }
+                ]
+            };
+            var actionCtx = new ActionContext(http, new Microsoft.AspNetCore.Routing.RouteData(), descriptor,
+                new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary());
+
+            var args = new Dictionary<string, object?>
+            {
+                ["id"] = 42,
+                ["ct"] = new CancellationTokenSource().Token,
+                ["svc"] = new { secret = "do-not-send" }
+            };
+            var aex = new ActionExecutingContext(actionCtx, new List<IFilterMetadata>(), args, controller: null!);
+            var aed = new ActionExecutedContext(actionCtx, new List<IFilterMetadata>(), controller: null!) { Result = new OkObjectResult(1) };
+
+            var ctrl = new SutController(new Mock<IHubContext<TestHub>>().Object, new Mock<ILogger>().Object);
+            ctrl.OnActionExecuting(aex);
+            ctrl.OnActionExecuted(aed);
+
+            Assert.True(queue.TryDequeue(out var item));
+            using var doc = System.Text.Json.JsonDocument.Parse(item.WartEvent.JsonRequestPayload);
+            Assert.Equal(42, doc.RootElement.GetProperty("id").GetInt32());
+            Assert.False(doc.RootElement.TryGetProperty("ct", out _));
+            Assert.False(doc.RootElement.TryGetProperty("svc", out _));
+        }
+
+        [Fact]
         public void DoesNotEnqueue_When_Excluded()
         {
             var filters = new List<IFilterMetadata> { new ExcludeWartAttribute() };

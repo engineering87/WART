@@ -2,14 +2,18 @@
 // This code is licensed under MIT license (see LICENSE.txt for details)
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.Json.Nodes;
 using WART_Core.Entity;
 using WART_Core.Filters;
+using WART_Core.Helpers;
 using WART_Core.Services;
 
 namespace WART_Core.Controllers
@@ -37,9 +41,19 @@ namespace WART_Core.Controllers
         {
             if (context is not null)
             {
-                var snapshot = new ReadOnlyDictionary<string, object>(
-                    new Dictionary<string, object>(context.ActionArguments)
-                );
+                // Parameters bound from DI ([FromServices]) or special sources (CancellationToken, IFormFile, ...)
+                // are not part of the request payload and are frequently not serializable.
+                var skipped = new HashSet<string>(
+                    (context.ActionDescriptor?.Parameters ?? [])
+                        .Where(p => IsNonPayloadBindingSource(p.BindingInfo?.BindingSource))
+                        .Select(p => p.Name),
+                    StringComparer.Ordinal);
+
+                var snapshot = new ReadOnlyDictionary<string, JsonNode>(
+                    RequestArgumentsHelper.BuildSnapshot(
+                        context.ActionArguments,
+                        (name, _) => skipped.Contains(name)));
+
                 context.HttpContext.Items[ItemsRequestKey] = snapshot;
             }
 
@@ -76,5 +90,11 @@ namespace WART_Core.Controllers
 
             base.OnActionExecuted(context);
         }
+
+        private static bool IsNonPayloadBindingSource(BindingSource source)
+            => source is not null &&
+               (source == BindingSource.Services ||
+                source == BindingSource.Special ||
+                source == BindingSource.FormFile);
     }
 }

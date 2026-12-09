@@ -150,6 +150,39 @@ namespace WART_Tests.Services
         }
 
         [Fact]
+        public void Queue_Is_Bounded_And_Drops_Oldest()
+        {
+            var queue = new WartEventQueueService(capacity: 2);
+            var first = MakeEvent();
+            var second = MakeEvent();
+            var third = MakeEvent();
+
+            queue.Enqueue(first);
+            queue.Enqueue(second);
+            queue.Enqueue(third);
+
+            Assert.Equal(2, queue.Count);
+            Assert.True(queue.TryDequeue(out var a));
+            Assert.Same(second, a);
+            Assert.True(queue.TryDequeue(out var b));
+            Assert.Same(third, b);
+        }
+
+        [Fact]
+        public void Default_Capacity_Is_Applied()
+        {
+            Assert.Equal(WartEventQueueService.DefaultCapacity, new WartEventQueueService().Capacity);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void Invalid_Capacity_Throws(int capacity)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new WartEventQueueService(capacity));
+        }
+
+        [Fact]
         public async Task ReadAllAsync_ReturnsEnqueuedItems()
         {
             var queue = new WartEventQueueService();

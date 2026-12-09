@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using WART_Core.Entity;
 using WART_Core.Filters;
 using WART_Core.Hubs;
+using WART_Core.Utilities;
 
 namespace WART_Core.Services
 {
@@ -57,7 +58,13 @@ namespace WART_Core.Services
                 }
 
                 // Wait asynchronously until an event is available (no polling).
-                await _eventQueue.WaitToReadAsync(stoppingToken);
+                // If the queue has been completed no more events will ever arrive:
+                // stop instead of spinning in a busy loop.
+                if (!await _eventQueue.WaitToReadAsync(stoppingToken))
+                {
+                    _logger.LogWarning("WartEventWorker stopping: the event queue has been completed.");
+                    break;
+                }
 
                 // Dequeue events and process them.
                 while (_eventQueue.TryDequeue(out var wartEventWithFilters))
@@ -71,7 +78,11 @@ namespace WART_Core.Services
                         // Send the event to the SignalR hub.
                         await SendToHub(wartEvent, filters, stoppingToken);
 
-                        _logger.LogInformation("Event sent: {Event}", wartEvent);
+                        // Never log request/response payloads: they may contain credentials or personal data.
+                        _logger.LogDebug("Event {EventId} sent ({HttpMethod} {HttpPath}).",
+                            wartEvent.EventId,
+                            LogSanitizer.Sanitize(wartEvent.HttpMethod),
+                            LogSanitizer.Sanitize(wartEvent.HttpPath));
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                     {
@@ -171,9 +182,8 @@ namespace WART_Core.Services
                 .Group(group)
                 .SendAsync("Send", wartEvent.ToString(), cancellationToken);
 
-            // Log the event sent to the group.
-            _logger?.LogInformation("Group: {group}, WartEvent: {wartEvent}", 
-                group, wartEvent.ToString());
+            _logger?.LogDebug("Event {EventId} sent to group {Group}.",
+                wartEvent.EventId, LogSanitizer.Sanitize(group));
         }
 
         /// <summary>
@@ -185,9 +195,7 @@ namespace WART_Core.Services
             await _hubContext.Clients.All
                 .SendAsync("Send", wartEvent.ToString(), cancellationToken);
 
-            // Log the event sent to all clients.
-            _logger?.LogInformation("Event: {EventName}, Details: {EventDetails}",
-                nameof(WartEvent), wartEvent.ToString());
+            _logger?.LogDebug("Event {EventId} sent to all clients.", wartEvent.EventId);
         }
     }
 }

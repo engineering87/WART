@@ -13,6 +13,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using WART_Core.Hubs;
+using WART_Core.Middleware;
 using WART_Core.Services;
 
 namespace WART_Core.Authentication.Cookie
@@ -67,13 +68,7 @@ namespace WART_Core.Authentication.Cookie
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WartEventWorker<WartHubCookie>>());
 
             // SignalR configuration
-            services.AddSignalR(options =>
-            {
-                options.EnableDetailedErrors = true;
-                options.HandshakeTimeout = TimeSpan.FromSeconds(15);
-                options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-            });
+            services.AddWartSignalR();
 
             // Compression for SignalR WebSocket/Binary transport
             services.AddResponseCompression(opts =>

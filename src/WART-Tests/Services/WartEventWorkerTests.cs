@@ -89,6 +89,46 @@ namespace WART_Tests.Services
             Assert.Equal(1, queue.Count);
         }
 
+        public class ConnectedHub : WART_Core.Hubs.WartHubBase
+        {
+            public ConnectedHub() : base(null!) { }
+        }
+
+        private sealed class ConnectedHubWorker : WartEventWorker<ConnectedHub>
+        {
+            public ConnectedHubWorker(WartEventQueueService queue, IHubContext<ConnectedHub> hub)
+                : base(queue, hub, new Mock<ILogger<WartEventWorker<ConnectedHub>>>().Object) { }
+
+            public Task RunAsync(CancellationToken ct) => ExecuteAsync(ct);
+        }
+
+        [Fact]
+        public async Task Stops_When_Queue_Is_Completed_Instead_Of_Spinning()
+        {
+            // Simulate one connected client on ConnectedHub so the worker waits on the queue.
+            var callerContext = new Mock<HubCallerContext>();
+            callerContext.Setup(c => c.ConnectionId).Returns("conn-" + Guid.NewGuid());
+            callerContext.Setup(c => c.Features).Returns(new Microsoft.AspNetCore.Http.Features.FeatureCollection());
+            var hub = new ConnectedHub { Context = callerContext.Object, Groups = new Mock<IGroupManager>().Object };
+            await hub.OnConnectedAsync();
+
+            try
+            {
+                var queue = new WartEventQueueService();
+                queue.Complete();
+                var worker = new ConnectedHubWorker(queue, new Mock<IHubContext<ConnectedHub>>().Object);
+
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await worker.RunAsync(cts.Token);
+
+                Assert.False(cts.IsCancellationRequested);
+            }
+            finally
+            {
+                await hub.OnDisconnectedAsync(null!);
+            }
+        }
+
         [Fact]
         public void RetryCount_Increments_On_Event()
         {

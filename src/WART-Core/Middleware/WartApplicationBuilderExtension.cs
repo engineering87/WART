@@ -1,6 +1,8 @@
 // (c) 2021 Francesco Del Re <francesco.delre.87@gmail.com>
 // This code is licensed under MIT license (see LICENSE.txt for details)
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +26,26 @@ namespace WART_Core.Middleware
                 .Select(NormalizeHubPath)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
+
+        /// <summary>
+        /// Rejects undefined <see cref="HubType"/> values instead of silently
+        /// falling back to the unauthenticated hub.
+        /// </summary>
+        private static void ValidateHubType(HubType hubType)
+        {
+            if (!global::System.Enum.IsDefined(hubType))
+                throw new ArgumentOutOfRangeException(nameof(hubType), hubType, "Unsupported WART hub type.");
+        }
+
+        /// <summary>
+        /// Maps the JWT hub and records its path, so the JWT handler accepts
+        /// query-string tokens only for hub requests.
+        /// </summary>
+        private static void MapJwtHub(IEndpointRouteBuilder endpoints, string path)
+        {
+            endpoints.ServiceProvider.GetService<WartHubPathRegistry>()?.Add(path);
+            endpoints.MapHub<WartHubJwt>(path);
+        }
 
         /// <summary>
         /// Configures and adds the WART middleware to the IApplicationBuilder.
@@ -66,14 +88,15 @@ namespace WART_Core.Middleware
         /// <returns>The updated IApplicationBuilder to continue configuration.</returns>
         public static IApplicationBuilder UseWartMiddleware(this IApplicationBuilder app, HubType hubType)
         {
+            ValidateHubType(hubType);
+
             app.UseForwardedHeaders();
             app.UseResponseCompression();
             app.UseRouting();
 
             switch(hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     {
                         app.UseEndpoints(endpoints =>
@@ -90,7 +113,7 @@ namespace WART_Core.Middleware
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints.MapControllers();
-                            endpoints.MapHub<WartHubJwt>(NormalizeHubPath(DefaultHubName));
+                            MapJwtHub(endpoints, NormalizeHubPath(DefaultHubName));
                         });
                         break;
                     }
@@ -201,6 +224,7 @@ namespace WART_Core.Middleware
         {
             if (string.IsNullOrWhiteSpace(hubName))
                 throw new ArgumentException("Invalid hub name");
+            ValidateHubType(hubType);
 
             app.UseForwardedHeaders();
             app.UseResponseCompression();
@@ -208,8 +232,7 @@ namespace WART_Core.Middleware
 
             switch (hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     {
                         app.UseEndpoints(endpoints =>
@@ -226,7 +249,7 @@ namespace WART_Core.Middleware
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints.MapControllers();
-                            endpoints.MapHub<WartHubJwt>(NormalizeHubPath(hubName));
+                            MapJwtHub(endpoints, NormalizeHubPath(hubName));
                         });
                         break;
                     }
@@ -259,6 +282,7 @@ namespace WART_Core.Middleware
         public static IApplicationBuilder UseWartMiddleware(this IApplicationBuilder app, IEnumerable<string> hubNameList, HubType hubType)
         {
             ArgumentNullException.ThrowIfNull(hubNameList);
+            ValidateHubType(hubType);
 
             var paths = GetDistinctPaths(hubNameList);
 
@@ -268,8 +292,7 @@ namespace WART_Core.Middleware
 
             switch (hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     app.UseEndpoints(endpoints =>
                     {
@@ -286,7 +309,7 @@ namespace WART_Core.Middleware
                     {
                         endpoints.MapControllers();
                         foreach (var path in paths)
-                            endpoints.MapHub<WartHubJwt>(path);
+                            MapJwtHub(endpoints, path);
                     });
                     break;
 
