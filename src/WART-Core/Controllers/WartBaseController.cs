@@ -34,7 +34,7 @@ namespace WART_Core.Controllers
         }
 
         /// <summary>
-        /// Stores a snapshot of action arguments in <see cref="HttpContext.Items"/> 
+        /// Stores a snapshot of action arguments in <see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/>
         /// under a collision-free typed key.
         /// </summary>
         public override void OnActionExecuting(ActionExecutingContext context)

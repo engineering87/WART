@@ -1,0 +1,32 @@
+- name: Introduction
+  href: introduction.md
+- name: Getting started
+  href: getting-started.md
+- name: Server
+  items:
+    - name: Controllers
+      href: controllers.md
+    - name: Minimal APIs
+      href: minimal-apis.md
+    - name: Authentication
+      href: authentication.md
+    - name: Hub configuration
+      href: hubs.md
+- name: Events
+  items:
+    - name: The WartEvent payload
+      href: events.md
+    - name: Excluding endpoints
+      href: excluding.md
+    - name: Groups
+      href: groups.md
+    - name: Delivery semantics
+      href: delivery.md
+- name: Clients
+  href: clients.md
+- name: Security
+  href: security.md
+- name: Upgrading to 8.0
+  href: upgrading.md
+- name: Troubleshooting
+  href: troubleshooting.md

@@ -23,7 +23,7 @@
     <Copyright>Copyright (c) 2019-2026 Francesco Del Re</Copyright>
     <Description>Forwards ASP.NET Core Web API calls (Controllers and Minimal APIs) to SignalR hubs as real-time events with request and response details. Hubs are secured with JWT or Cookie authentication.</Description>
     <PackageTags>signalr;realtime;real-time;webapi;rest;aspnetcore;minimal-api;events;websocket;jwt</PackageTags>
-    <PackageProjectUrl>https://github.com/engineering87/WART</PackageProjectUrl>
+    <PackageProjectUrl>https://engineering87.github.io/WART/</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>

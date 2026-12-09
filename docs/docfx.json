@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../src/WART-Core",
+          "files": [ "WART-Core.csproj" ]
+        }
+      ],
+      "dest": "api",
+      "namespaceLayout": "flattened",
+      "memberLayout": "samePage",
+      "enumSortOrder": "declaringOrder"
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [ "**/*.{md,yml}" ],
+        "exclude": [ "_site/**", "obj/**" ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [ "images/**" ]
+      },
+      {
+        "src": "../assets",
+        "files": [ "*.svg", "*.png" ],
+        "dest": "images"
+      }
+    ],
+    "output": "_site",
+    "template": [ "default", "modern", "template" ],
+    "xref": [ "https://learn.microsoft.com/en-us/dotnet/.xrefmap.json" ],
+    "globalMetadata": {
+      "_appName": "WART",
+      "_appTitle": "WART - WebAPI Real Time",
+      "_appLogoPath": "images/wart-icon.svg",
+      "_appFaviconPath": "images/wart-icon.svg",
+      "_appFooter": "WART is released under the <a href=\"https://github.com/engineering87/WART/blob/develop/LICENSE\">MIT License</a>. Copyright &copy; 2019-2026 Francesco Del Re.",
+      "_enableSearch": true,
+      "_disableContribution": false,
+      "_gitContribute": {
+        "repo": "https://github.com/engineering87/WART",
+        "branch": "develop"
+      },
+      "_lang": "en",
+      "pdf": false
+    },
+    "sitemap": {
+      "baseUrl": "https://engineering87.github.io/WART/",
+      "priority": 0.5,
+      "changefreq": "monthly"
+    }
+  }
+}

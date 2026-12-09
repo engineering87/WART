@@ -1,0 +1,8 @@
+- name: Guide
+  href: guide/
+- name: API Reference
+  href: api/
+- name: NuGet
+  href: https://www.nuget.org/packages/WART-Core
+- name: GitHub
+  href: https://github.com/engineering87/WART
