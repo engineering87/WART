@@ -17,6 +17,8 @@ dotnet build src/WART-WebApiRealTime.sln
 dotnet test --solution src/WART-WebApiRealTime.sln
 ```
 
+NuGet packages are pinned by lock files (`packages.lock.json`), and CI restores in locked mode. After adding or updating a package reference, run `dotnet restore src/WART-WebApiRealTime.sln` and commit the updated lock files.
+
 With code coverage:
 
 ```bash

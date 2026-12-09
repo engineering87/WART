@@ -46,7 +46,7 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore ${{ env.SOLUTION }}
+        run: dotnet restore ${{ env.SOLUTION }} --locked-mode
 
       # Builds every project; WART-Core treats warnings as errors, audits dependencies
       # for known vulnerabilities and validates API compatibility while packing.

@@ -60,8 +60,11 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Restore
+        run: dotnet restore ${{ env.SOLUTION }} --locked-mode
+
       - name: Build
-        run: dotnet build ${{ env.SOLUTION }} --configuration Release
+        run: dotnet build ${{ env.SOLUTION }} --configuration Release --no-restore
 
       - name: Test
         run: dotnet test --solution ${{ env.SOLUTION }} --configuration Release --no-build
