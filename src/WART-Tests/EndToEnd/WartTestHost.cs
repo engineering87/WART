@@ -50,13 +50,16 @@ namespace WART_Tests.EndToEnd
         /// </summary>
         /// <param name="hubType">The WART hub type.</param>
         /// <param name="useWart">Optional custom WART pipeline configuration; defaults to UseWartMiddleware(hubType).</param>
-        public static async Task<WartTestHost> StartAsync(HubType hubType, Action<WebApplication>? useWart = null)
+        /// <param name="configureServices">Optional additional service configuration.</param>
+        public static async Task<WartTestHost> StartAsync(HubType hubType, Action<WebApplication>? useWart = null,
+            Action<IServiceCollection>? configureServices = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
             builder.WebHost.UseTestServer();
             builder.Logging.ClearProviders();
 
             builder.Services.AddWartMiddleware(hubType, hubType == HubType.JwtAuthentication ? TokenKey : "");
+            configureServices?.Invoke(builder.Services);
             builder.Services.AddControllers()
                 .ConfigureApplicationPartManager(manager =>
                 {
@@ -79,6 +82,7 @@ namespace WART_Tests.EndToEnd
             api.MapGet("/ping", () => Results.Ok(new { pong = true }));
             api.MapGet("/excluded", () => Results.Ok()).ExcludeFromWart();
             api.MapGet("/group", () => Results.Ok()).WartGroup("team");
+            api.MapPost("/customers", (E2eCustomer customer) => Results.Ok(customer));
 
             // Cookie sign-in endpoint used by cookie hub tests.
             app.MapPost(CookieLoginPath, async (HttpContext ctx) =>
@@ -212,6 +216,10 @@ namespace WART_Tests.EndToEnd
     public sealed class E2eJwtController(IHubContext<WartHubJwt> hub, ILogger<WartControllerJwt> logger)
         : WartControllerJwt(hub, logger)
     {
+        [HttpPost("login")]
+        public IActionResult Login([FromBody] E2eLogin login) =>
+            Ok(new { login.UserName, AccessToken = "issued-token", ExpiresIn = 3600 });
+
         [HttpPost("items")]
         public IActionResult Create([FromBody] E2eItem item) => Created($"/e2e/jwt/items/{item.Id}", item);
 
@@ -230,4 +238,8 @@ namespace WART_Tests.EndToEnd
     }
 
     public sealed record E2eItem(int Id, string Name);
+
+    public sealed record E2eLogin(string UserName, string Password);
+
+    public sealed record E2eCustomer(string Name, [property: WartSensitive] string TaxCode);
 }

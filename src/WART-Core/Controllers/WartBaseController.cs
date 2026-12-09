@@ -83,6 +83,9 @@ namespace WART_Core.Controllers
                         remoteAddress: http?.Connection.RemoteIpAddress?.ToString()
                     );
 
+                    // Remove sensitive values before the event leaves the request.
+                    PayloadRedactor.Apply(wartEvent, http?.RequestServices);
+
                     var queue = context.HttpContext?.RequestServices.GetService<WartEventQueueService>();
                     queue?.Enqueue(new WartEventWithFilters(wartEvent, [.. context.Filters]));
                 }

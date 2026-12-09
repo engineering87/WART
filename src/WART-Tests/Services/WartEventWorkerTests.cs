@@ -61,7 +61,7 @@ namespace WART_Tests.Services
         }
 
         [Fact]
-        public async Task Processes_Event_And_Sends_To_All_Clients()
+        public async Task Waits_Without_Dequeuing_When_No_Clients_Are_Connected()
         {
             var (worker, queue, hubMock) = CreateWorker();
             var item = MakeEvent();
@@ -72,20 +72,6 @@ namespace WART_Tests.Services
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker.RunAsync(cts.Token));
 
             // Event remains in the queue because HasConnectedClientsFor<TestHub> is false.
-            Assert.Equal(1, queue.Count);
-        }
-
-        [Fact]
-        public async Task ExcludeWart_Filter_Skips_Event()
-        {
-            var (worker, queue, _) = CreateWorker();
-            var item = MakeEvent([new ExcludeWartAttribute()]);
-            queue.Enqueue(item);
-
-            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(600));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker.RunAsync(cts.Token));
-
-            // Event stays in queue because no clients are connected
             Assert.Equal(1, queue.Count);
         }
 
@@ -156,7 +142,7 @@ namespace WART_Tests.Services
 
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
-            var deadline = DateTime.UtcNow.AddSeconds(10);
+            var deadline = DateTime.UtcNow.AddSeconds(20);
             while (!condition())
             {
                 if (DateTime.UtcNow > deadline)
@@ -218,9 +204,9 @@ namespace WART_Tests.Services
 
                 using var cts = new CancellationTokenSource();
                 var run = worker.RunAsync(cts.Token);
-                await sending.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await sending.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
                 cts.Cancel();
-                await run.WaitAsync(TimeSpan.FromSeconds(10)).ContinueWith(_ => { });
+                await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).ContinueWith(_ => { }, TestContext.Current.CancellationToken);
 
                 // The event was not lost: it is back in the queue for the next start.
                 Assert.Equal(1, queue.Count);
@@ -264,63 +250,42 @@ namespace WART_Tests.Services
         }
 
         [Fact]
-        public void RetryCount_Increments_On_Event()
+        public async Task Event_Is_Dropped_After_Max_Retries()
         {
-            var item = MakeEvent();
-            Assert.Equal(0, item.RetryCount);
+            var client = await ConnectFakeClientAsync();
+            try
+            {
+                var (hub, all, _) = MockHubContext();
+                var attempts = 0;
+                all.Setup(p => p.SendCoreAsync("Send", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
+                    .Returns(() =>
+                    {
+                        Interlocked.Increment(ref attempts);
+                        return Task.FromException(new InvalidOperationException("always failing"));
+                    });
 
-            item.RetryCount++;
-            Assert.Equal(1, item.RetryCount);
-        }
+                var queue = new WartEventQueueService();
+                queue.Enqueue(MakeEvent());
+                var worker = new ConnectedHubWorker(queue, hub.Object);
 
-        [Fact]
-        public void Event_Dropped_After_MaxRetries_Is_Not_Requeued()
-        {
-            var queue = new WartEventQueueService();
-            var item = MakeEvent();
+                using var cts = new CancellationTokenSource();
+                var run = worker.RunAsync(cts.Token);
 
-            // Simulate reaching the max retry count (5)
-            item.RetryCount = 6;
+                // First attempt + 5 retries with exponential backoff (200 + 400 + 800 + 1600 + 3200 ms).
+                await WaitUntilAsync(() => Volatile.Read(ref attempts) == 6 && queue.Count == 0);
+                await Task.Delay(500, TestContext.Current.CancellationToken);
+                cts.Cancel();
+                await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)
+                    .ContinueWith(_ => { }, TestContext.Current.CancellationToken);
 
-            // At this point the worker logic would NOT re-enqueue because RetryCount > MaxRetryCount
-            bool shouldReenqueue = item.RetryCount <= 5;
-            Assert.False(shouldReenqueue);
-        }
-
-        [Fact]
-        public void Event_Under_MaxRetries_Is_Requeued()
-        {
-            var queue = new WartEventQueueService();
-            var item = MakeEvent();
-            item.RetryCount = 3;
-
-            bool shouldReenqueue = item.RetryCount <= 5;
-            Assert.True(shouldReenqueue);
-
-            queue.Enqueue(item);
-            Assert.Equal(1, queue.Count);
-        }
-
-        [Theory]
-        [InlineData(1, 200)]    // 200 * 2^0 = 200
-        [InlineData(2, 400)]    // 200 * 2^1 = 400
-        [InlineData(3, 800)]    // 200 * 2^2 = 800
-        [InlineData(4, 1600)]   // 200 * 2^3 = 1600
-        [InlineData(5, 3200)]   // 200 * 2^4 = 3200
-        [InlineData(10, 5000)]  // Would be 200 * 2^9 = 102400, capped to 5000
-        [InlineData(20, 5000)]  // Extremely high retry, still capped to 5000
-        [InlineData(25, 5000)]  // Shift clamped to 20-bit max, still capped to 5000
-        public void ExponentialBackoff_Delay_IsCappedAtMaxRetryDelayMs(int retryCount, int expectedDelayMs)
-        {
-            const int baseRetryDelayMs = 200;
-            const int maxRetryDelayMs = 5000;
-
-            var shift = Math.Min(retryCount - 1, 20);
-            var delayMs = Math.Min(
-                baseRetryDelayMs * (1 << shift),
-                maxRetryDelayMs);
-
-            Assert.Equal(expectedDelayMs, delayMs);
+                // The event is not sent again nor left in the queue.
+                Assert.Equal(6, Volatile.Read(ref attempts));
+                Assert.Equal(0, queue.Count);
+            }
+            finally
+            {
+                await client.OnDisconnectedAsync(null!);
+            }
         }
     }
 }

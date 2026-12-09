@@ -37,6 +37,12 @@ Previously the token was read from the query string for every request, including
 
 The queue now holds at most 10,000 events and drops the oldest when full. Previously it was unbounded and could exhaust memory while no client was connected.
 
+### Sensitive values are redacted
+
+Values of properties whose names contain keywords such as `password`, `token`, `secret` or `iban` are replaced with `"***"` in events. Previously they were sent to every connected client.
+
+**Action:** if clients need one of these values, remove the keyword or disable redaction ([Sensitive data](sensitive-data.md#configuring-the-keywords)).
+
 ### Logging
 
 Successful sends are logged at `Debug` instead of `Information`, and payloads are never logged. Detailed SignalR errors are sent to clients only in the `Development` environment.

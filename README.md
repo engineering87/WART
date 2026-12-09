@@ -46,6 +46,7 @@ Hubs are protected with **JWT** or **Cookie** authentication.
 - [Hub Names and Multiple Hubs](#-hub-names-and-multiple-hubs)
 - [Client Example](#-client-example)
 - [The WartEvent Payload](#-the-wartevent-payload)
+- [Sensitive Data Redaction](#-sensitive-data-redaction)
 - [Excluding APIs from Event Propagation](#-excluding-apis-from-event-propagation)
 - [Group-based Event Dispatching](#-group-based-event-dispatching)
 - [Delivery Semantics](#-delivery-semantics)
@@ -60,6 +61,7 @@ Hubs are protected with **JWT** or **Cookie** authentication.
 - Turns REST API calls into SignalR events for real-time clients.
 - Works with **Controllers** (`WartControllerJwt`, `WartControllerCookie`) and **Minimal APIs** (`UseWart()` endpoint filter).
 - JWT and Cookie authentication for SignalR hub connections.
+- Sensitive values (passwords, tokens, secrets, card numbers, `[WartSensitive]` properties) redacted from events by default.
 - Opt-out per endpoint with `[ExcludeWart]` / `.ExcludeFromWart()`.
 - Group-targeted dispatching with `[GroupWart("group")]` / `.WartGroup("group")`.
 - Background, channel-based delivery with bounded memory and automatic retries.
@@ -247,6 +249,21 @@ Each event is sent as a JSON string:
 
 On .NET clients, deserialize it into `WART_Core.Entity.WartEvent` and use `GetRequestObject<T>()` / `GetResponseObject<T>()` to read the payloads as typed objects.
 
+## 🙈 Sensitive Data Redaction
+Values of properties whose names contain keywords such as `password`, `token`, `secret`, `apikey` or `iban` are replaced with `"***"` in events, at any depth. The API request and response are not changed. Mark properties with other names with `[WartSensitive]`, and adjust the keywords with `WartOptions`:
+
+```csharp
+public record Customer(string Name, [property: WartSensitive] string TaxCode);
+
+builder.Services.Configure<WartOptions>(options =>
+{
+    options.SensitiveKeywords.Add("birthdate");
+    options.SensitiveKeywords.Remove("token");
+});
+```
+
+See [Sensitive data](https://engineering87.github.io/WART/guide/sensitive-data.html) for the full rules.
+
 ## 🚫 Excluding APIs from Event Propagation
 Decorate an action (or a whole controller) with `[ExcludeWart]` to prevent it from generating events, for example for endpoints that return sensitive data:
 
@@ -297,7 +314,7 @@ Group subscription requires an **authenticated** connection (JWT or Cookie hub).
 WART broadcasts request arguments, response bodies, paths and client IP addresses. Treat the hub as a sensitive data feed:
 
 - **Always use an authenticated hub** (`HubType.JwtAuthentication` or `HubType.CookieAuthentication`). The unauthenticated mode (`HubType.NoAuthentication`, `AddWartMiddleware()`, `UseWartMiddleware()` without a hub type) is **obsolete** and lets any anonymous client receive all events.
-- Every authenticated client receives every event that is not group-restricted: exclude endpoints that handle secrets or personal data with `[ExcludeWart]`.
+- Every authenticated client receives every event that is not group-restricted. Sensitive values are redacted by default; exclude endpoints that handle highly sensitive data with `[ExcludeWart]`.
 - Event payloads are never written to logs; the worker logs only event id, method and path at `Debug` level.
 - Detailed SignalR errors are sent to clients only in the `Development` environment.
 - An undefined `HubType` value throws at startup instead of falling back to the unauthenticated hub.
@@ -311,8 +328,6 @@ WART broadcasts request arguments, response bodies, paths and client IP addresse
 ## 🔄 Upgrading to 8.0
 Version 8.0 contains security hardening and bug fixes with these breaking changes:
 
-- `WartEvent` can now be deserialized with `System.Text.Json` on the client (it previously failed).
-
 - JWT signing keys shorter than 32 bytes are rejected at startup.
 - JWT tokens without `exp` are rejected; `nbf` is now validated.
 - The `access_token` query string parameter is accepted only on hub endpoints, not on regular API calls.
@@ -321,6 +336,9 @@ Version 8.0 contains security hardening and bug fixes with these breaking change
 - `CancellationToken`, `HttpContext`, injected services, streams and files are no longer part of the request payload (previously they caused the whole payload to be empty).
 - The event queue is bounded (10,000 events, oldest dropped).
 - Event payloads are no longer logged, and successful sends are logged at `Debug` instead of `Information`.
+- Sensitive values (properties named like passwords, tokens, secrets and card numbers) are replaced with `"***"` in events.
+
+`WartEvent` can now also be deserialized with `System.Text.Json` on the client (it previously failed). See [Upgrading to 8.0](https://engineering87.github.io/WART/guide/upgrading.html) for the details and the actions to take.
 
 ## 🧪 Building and Testing
 

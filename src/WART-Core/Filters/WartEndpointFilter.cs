@@ -52,6 +52,9 @@ namespace WART_Core.Filters
                 remoteAddress: httpContext.Connection.RemoteIpAddress?.ToString()
             );
 
+            // Remove sensitive values before the event leaves the request.
+            PayloadRedactor.Apply(wartEvent, httpContext.RequestServices);
+
             // Collect IFilterMetadata from endpoint metadata for group routing support.
             var filters = metadata?
                 .OfType<IFilterMetadata>()

@@ -52,6 +52,7 @@ namespace WART_Tests.Serialization
         {
             var json = "{\"Payload\": {\"x\":42}}";
             var wrapper = JsonSerializer.Deserialize<Wrapper>(json, _opts);
+            Assert.NotNull(wrapper);
             Assert.Equal("{\"x\":42}", wrapper.Payload);
         }
 

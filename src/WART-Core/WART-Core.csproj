@@ -41,7 +41,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
+    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, sensitive values redacted from events, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
   </PropertyGroup>
 
   <!-- Source Link and symbols (the .NET SDK includes Source Link for GitHub) -->

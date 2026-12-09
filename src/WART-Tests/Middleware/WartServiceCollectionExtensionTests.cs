@@ -8,6 +8,8 @@ using WART_Core.Middleware;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 
+#pragma warning disable CS0618 // The obsolete no-auth overloads are still supported and tested on purpose
+
 namespace WART_Tests.Middleware
 {
     public class WartServiceCollectionExtensionTests

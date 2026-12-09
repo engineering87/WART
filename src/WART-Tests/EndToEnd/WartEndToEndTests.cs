@@ -4,6 +4,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using WART_Core.Configuration;
 using WART_Core.Enum;
 using WART_Core.Middleware;
 
@@ -18,6 +20,8 @@ namespace WART_Tests.EndToEnd
     {
         private static readonly TimeSpan Silence = TimeSpan.FromSeconds(2);
 
+        private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
         private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 
         [Fact]
@@ -26,7 +30,7 @@ namespace WART_Tests.EndToEnd
             await using var host = await WartTestHost.StartAsync(HubType.NoAuthentication);
             var events = await host.ConnectAsync();
 
-            var response = await host.CreateClient().GetAsync("/e2e/noauth/ping/42?tag=hello");
+            var response = await host.CreateClient().GetAsync("/e2e/noauth/ping/42?tag=hello", Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
             var evt = Parse(await events.NextAsync());
@@ -45,8 +49,8 @@ namespace WART_Tests.EndToEnd
             var events = await host.ConnectAsync();
             var client = host.CreateClient();
 
-            await client.GetAsync("/e2e/noauth/excluded");
-            await client.GetAsync("/e2e/noauth/ping/1");
+            await client.GetAsync("/e2e/noauth/excluded", Ct);
+            await client.GetAsync("/e2e/noauth/ping/1", Ct);
 
             // The first event received is the one of the non-excluded call.
             var evt = Parse(await events.NextAsync());
@@ -61,8 +65,8 @@ namespace WART_Tests.EndToEnd
             var events = await host.ConnectAsync(group: "team");
 
             var client = host.CreateClient();
-            await client.GetAsync("/e2e/noauth/group");
-            await client.GetAsync("/e2e/noauth/ping/2");
+            await client.GetAsync("/e2e/noauth/group", Ct);
+            await client.GetAsync("/e2e/noauth/ping/2", Ct);
 
             // Anonymous connections cannot join groups: the group event never reaches them,
             // while broadcast events still do.
@@ -80,14 +84,14 @@ namespace WART_Tests.EndToEnd
             var team = await host.ConnectAsync(accessToken: token, group: "team");
             var client = host.CreateClient();
 
-            await client.GetAsync("/min/excluded");
-            await client.GetAsync("/min/group");
+            await client.GetAsync("/min/excluded", Ct);
+            await client.GetAsync("/min/group", Ct);
 
             // Only the group member receives the group event; the excluded call produces nothing.
             var groupEvent = Parse(await team.NextAsync());
             Assert.Equal("/min/group", groupEvent.GetProperty("HttpPath").GetString());
 
-            await client.GetAsync("/min/ping");
+            await client.GetAsync("/min/ping", Ct);
             var pingForEveryone = Parse(await everyone.NextAsync());
             Assert.Equal("/min/ping", pingForEveryone.GetProperty("HttpPath").GetString());
             // IResult handlers: the response payload is the serialized result object (value and status code).
@@ -108,7 +112,7 @@ namespace WART_Tests.EndToEnd
             var client = host.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            var created = await client.PostAsJsonAsync("/e2e/jwt/items", new E2eItem(7, "seven"));
+            var created = await client.PostAsJsonAsync("/e2e/jwt/items", new E2eItem(7, "seven"), Ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
             var evt = Parse(await team.NextAsync());
@@ -118,7 +122,7 @@ namespace WART_Tests.EndToEnd
             Assert.Equal(7, evt.GetProperty("JsonResponsePayload").GetProperty("Id").GetInt32());
 
             // [GroupWart("team", " team ", "")] normalizes to a single group: one delivery only.
-            await client.GetAsync("/e2e/jwt/group");
+            await client.GetAsync("/e2e/jwt/group", Ct);
             var groupEvent = Parse(await team.NextAsync());
             Assert.Equal("/e2e/jwt/group", groupEvent.GetProperty("HttpPath").GetString());
             Assert.False(await team.ReceivesAnyAsync(Silence));
@@ -137,7 +141,7 @@ namespace WART_Tests.EndToEnd
         {
             await using var host = await WartTestHost.StartAsync(HubType.CookieAuthentication);
 
-            var negotiate = await host.CreateClient().PostAsync("/warthub/negotiate?negotiateVersion=1", null);
+            var negotiate = await host.CreateClient().PostAsync("/warthub/negotiate?negotiateVersion=1", null, Ct);
             Assert.NotEqual(HttpStatusCode.OK, negotiate.StatusCode);
 
             var cookie = await host.LoginWithCookieAsync();
@@ -145,7 +149,7 @@ namespace WART_Tests.EndToEnd
 
             var request = new HttpRequestMessage(HttpMethod.Get, "/e2e/cookie/ping");
             request.Headers.Add("Cookie", cookie);
-            Assert.Equal(HttpStatusCode.OK, (await host.CreateClient().SendAsync(request)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.CreateClient().SendAsync(request, Ct)).StatusCode);
 
             var evt = Parse(await events.NextAsync());
             Assert.Equal("/e2e/cookie/ping", evt.GetProperty("HttpPath").GetString());
@@ -167,11 +171,11 @@ namespace WART_Tests.EndToEnd
 
             foreach (var hub in new[] { "/hub-a", "/hub-b" })
             {
-                var response = await client.PostAsync(hub + "/negotiate?negotiateVersion=1", null);
+                var response = await client.PostAsync(hub + "/negotiate?negotiateVersion=1", null, Ct);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             }
 
-            var unmapped = await client.PostAsync("/warthub/negotiate?negotiateVersion=1", null);
+            var unmapped = await client.PostAsync("/warthub/negotiate?negotiateVersion=1", null, Ct);
             Assert.Equal(HttpStatusCode.NotFound, unmapped.StatusCode);
         }
 
@@ -188,7 +192,7 @@ namespace WART_Tests.EndToEnd
 
             var events = await host.ConnectAsync("/custom", accessToken: token, cookie: cookie);
             var request = new HttpRequestMessage(HttpMethod.Get, "/min/ping");
-            await host.CreateClient().SendAsync(request);
+            await host.CreateClient().SendAsync(request, Ct);
 
             Assert.Equal("/min/ping", Parse(await events.NextAsync()).GetProperty("HttpPath").GetString());
         }
@@ -199,13 +203,13 @@ namespace WART_Tests.EndToEnd
             await using (var host = await WartTestHost.StartAsync(HubType.NoAuthentication, app => app.UseWartMiddleware()))
             {
                 var events = await host.ConnectAsync();
-                await host.CreateClient().GetAsync("/min/ping");
+                await host.CreateClient().GetAsync("/min/ping", Ct);
                 Assert.NotNull(await events.NextAsync());
             }
 
             await using (var host = await WartTestHost.StartAsync(HubType.NoAuthentication, app => app.UseWartMiddleware("named")))
             {
-                var response = await host.CreateClient().PostAsync("/named/negotiate?negotiateVersion=1", null);
+                var response = await host.CreateClient().PostAsync("/named/negotiate?negotiateVersion=1", null, Ct);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             }
 
@@ -213,8 +217,8 @@ namespace WART_Tests.EndToEnd
                 app => app.UseWartMiddleware(new[] { "one", "two" })))
             {
                 var client = host.CreateClient();
-                Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/one/negotiate?negotiateVersion=1", null)).StatusCode);
-                Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/two/negotiate?negotiateVersion=1", null)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/one/negotiate?negotiateVersion=1", null, Ct)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/two/negotiate?negotiateVersion=1", null, Ct)).StatusCode);
             }
         }
 
@@ -229,6 +233,71 @@ namespace WART_Tests.EndToEnd
                 WartTestHost.StartAsync(HubType.NoAuthentication, app => app.UseWartMiddleware((IEnumerable<string>)null!)));
             await Assert.ThrowsAsync<ArgumentNullException>(() =>
                 WartTestHost.StartAsync(HubType.JwtAuthentication, app => app.UseWartMiddleware((IEnumerable<string>)null!, HubType.JwtAuthentication)));
+        }
+
+        [Fact]
+        public async Task Sensitive_Values_Are_Redacted_In_Controller_Events()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.JwtAuthentication);
+            var token = WartTestHost.CreateJwt();
+            var events = await host.ConnectAsync(accessToken: token);
+            var client = host.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await client.PostAsJsonAsync("/e2e/jwt/login", new E2eLogin("mario", "P@ssw0rd!"), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            // The API response itself is not changed: only the event is redacted.
+            Assert.Contains("issued-token", await response.Content.ReadAsStringAsync(Ct));
+
+            var json = await events.NextAsync();
+            Assert.DoesNotContain("P@ssw0rd!", json);
+            Assert.DoesNotContain("issued-token", json);
+
+            var evt = Parse(json);
+            var login = evt.GetProperty("JsonRequestPayload").GetProperty("login");
+            Assert.Equal("mario", login.GetProperty("UserName").GetString());
+            Assert.Equal(WartOptions.RedactedValue, login.GetProperty("Password").GetString());
+            var result = evt.GetProperty("JsonResponsePayload");
+            Assert.Equal(WartOptions.RedactedValue, result.GetProperty("AccessToken").GetString());
+            Assert.Equal(3600, result.GetProperty("ExpiresIn").GetInt32());
+        }
+
+        [Fact]
+        public async Task WartSensitive_Properties_Are_Redacted_In_Minimal_Api_Events()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.JwtAuthentication);
+            var events = await host.ConnectAsync(accessToken: WartTestHost.CreateJwt());
+
+            await host.CreateClient().PostAsJsonAsync("/min/customers", new E2eCustomer("Mario", "RSSMRA80A01H501U"), Ct);
+
+            var json = await events.NextAsync();
+            Assert.DoesNotContain("RSSMRA80A01H501U", json);
+            var evt = Parse(json);
+            Assert.Equal("***", evt.GetProperty("JsonRequestPayload").GetProperty("customer").GetProperty("TaxCode").GetString());
+            Assert.Equal("Mario", evt.GetProperty("JsonResponsePayload").GetProperty("Value").GetProperty("Name").GetString());
+            Assert.Equal("***", evt.GetProperty("JsonResponsePayload").GetProperty("Value").GetProperty("TaxCode").GetString());
+        }
+
+        [Fact]
+        public async Task Redaction_Can_Be_Configured_With_WartOptions()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.JwtAuthentication,
+                configureServices: services => services.Configure<WartOptions>(o =>
+                {
+                    o.SensitiveKeywords.Add("username");
+                    o.SensitiveKeywords.Remove("password");
+                }));
+            var token = WartTestHost.CreateJwt();
+            var events = await host.ConnectAsync(accessToken: token);
+            var client = host.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            await client.PostAsJsonAsync("/e2e/jwt/login", new E2eLogin("mario", "visible"), Ct);
+
+            var login = Parse(await events.NextAsync()).GetProperty("JsonRequestPayload").GetProperty("login");
+            Assert.Equal("***", login.GetProperty("UserName").GetString());
+            Assert.Equal("visible", login.GetProperty("Password").GetString());
         }
     }
 }

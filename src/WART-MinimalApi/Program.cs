@@ -12,8 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add the WART middleware service extension
 
-// Default without authentication
+// Default without authentication: local demo only, never in production (the method is obsolete for this reason)
+#pragma warning disable CS0618
 builder.Services.AddWartMiddleware();
+#pragma warning restore CS0618
 
 // With JWT authentication
 //builder.Services.AddWartMiddleware(hubType: HubType.JwtAuthentication, tokenKey: "dn3341fmcscscwe28419brhwbwgbss4t");
@@ -43,8 +45,10 @@ app.UseSwaggerUI(c =>
 });
 
 // Use the WART middleware builder extension
-// Default without authentication
+// Default without authentication: local demo only, never in production
+#pragma warning disable CS0618
 app.UseWartMiddleware();
+#pragma warning restore CS0618
 
 // With JWT authentication
 //app.UseWartMiddleware(HubType.JwtAuthentication);

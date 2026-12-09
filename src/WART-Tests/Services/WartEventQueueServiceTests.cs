@@ -145,7 +145,7 @@ namespace WART_Tests.Services
             queue.Complete(expected);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-                async () => await queue.ReadAllAsync().GetAsyncEnumerator().MoveNextAsync());
+                async () => await queue.ReadAllAsync(TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken).MoveNextAsync());
             Assert.Same(expected, ex);
         }
 
@@ -194,7 +194,7 @@ namespace WART_Tests.Services
             queue.Complete();
 
             var items = new List<WartEventWithFilters>();
-            await foreach (var item in queue.ReadAllAsync())
+            await foreach (var item in queue.ReadAllAsync(TestContext.Current.CancellationToken))
             {
                 items.Add(item);
             }

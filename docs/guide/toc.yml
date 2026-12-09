@@ -16,6 +16,8 @@
   items:
     - name: The WartEvent payload
       href: events.md
+    - name: Sensitive data
+      href: sensitive-data.md
     - name: Excluding endpoints
       href: excluding.md
     - name: Groups

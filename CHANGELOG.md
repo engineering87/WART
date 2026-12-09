@@ -10,6 +10,7 @@ Security hardening and bug fixes. **Contains breaking changes**: see [Upgrading 
 
 ### Security
 
+- Sensitive values in event payloads are redacted by default: properties whose names contain keywords such as `password`, `token`, `secret` or `iban`, and properties marked with the new `[WartSensitive]` attribute. Configurable with `WartOptions`.
 - JWT keys shorter than 32 bytes are rejected at startup.
 - JWT tokens must have an expiration; `nbf` is validated and no clock skew is tolerated.
 - `access_token` is read from the query string only for hub requests; API calls must use the `Authorization` header.

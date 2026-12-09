@@ -6,6 +6,8 @@ using WART_Core.Middleware;
 using WART_Api;
 using Microsoft.Extensions.DependencyInjection;
 
+#pragma warning disable CS0618 // The obsolete no-auth overloads are still supported and tested on purpose
+
 namespace WART_Tests.Middleware
 {
     public class WartApplicationBuilderExtensionTests
@@ -33,7 +35,7 @@ namespace WART_Tests.Middleware
 
                 // Act
                 var client = builder.CreateClient();
-                var response = await client.GetAsync("/signalr");
+                var response = await client.GetAsync("/signalr", TestContext.Current.CancellationToken);
             });
 
             // Assert

@@ -38,8 +38,8 @@ namespace WART_Tests.Controllers
             var actionCtx = new ActionContext(http, new Microsoft.AspNetCore.Routing.RouteData(),
                 new ControllerActionDescriptor(), modelState: new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary());
 
-            var aex = new ActionExecutingContext(actionCtx, new List<IFilterMetadata>(), new Dictionary<string, object> { { "id", 1 } }, controller: null);
-            var aed = new ActionExecutedContext(actionCtx, filters, controller: null) { Result = result };
+            var aex = new ActionExecutingContext(actionCtx, new List<IFilterMetadata>(), new Dictionary<string, object?> { { "id", 1 } }, controller: null!);
+            var aed = new ActionExecutedContext(actionCtx, filters, controller: null!) { Result = result };
 
             var hubCtx = new Mock<IHubContext<TestHub>>().Object;
             var logger = new Mock<ILogger>().Object;

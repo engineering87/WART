@@ -30,7 +30,7 @@ Each API call is described by a <xref:WART_Core.Entity.WartEvent>. Clients recei
 | `JsonResponsePayload` | JSON | The response value. |
 | `ExtraInfo` | `string` | Reserved for additional information; currently empty. |
 
-`JsonRequestPayload` and `JsonResponsePayload` are embedded as JSON objects or arrays, not as escaped strings. Property names are PascalCase, as in your C# types; `null` properties are omitted.
+`JsonRequestPayload` and `JsonResponsePayload` are embedded as JSON objects or arrays, not as escaped strings. Property names are PascalCase, as in your C# types; `null` properties are omitted. Sensitive values, such as passwords and tokens, are replaced with `"***"` ([Sensitive data](sensitive-data.md)).
 
 ## Reading events in .NET
 
