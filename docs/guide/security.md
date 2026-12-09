@@ -8,7 +8,7 @@ WART turns your API traffic into a data feed: request arguments, response bodies
 - [ ] Use a random JWT signing key of at least 32 bytes, stored in a secret store, not in source code or `appsettings.json`.
 - [ ] Issue short-lived tokens, and configure issuer and audience validation ([Authentication](authentication.md#issuer-and-audience)).
 - [ ] Review the [sensitive data](sensitive-data.md) keywords for your domain, and mark sensitive properties with unrevealing names with `[WartSensitive]`.
-- [ ] Exclude endpoints that handle highly sensitive data with `[ExcludeWart]` / `ExcludeFromWart()` ([Excluding endpoints](excluding.md)).
+- [ ] Exclude endpoints that handle highly sensitive data with `[ExcludeWart]` / `ExcludeFromWart()`, or use [opt-in mode](excluding.md#opt-in-mode) so that new endpoints are not broadcast until you include them ([Selecting endpoints](excluding.md)).
 - [ ] Do not rely on groups to hide data from authenticated clients ([Groups](groups.md#rules)).
 - [ ] Serve the hub over HTTPS only.
 - [ ] For Cookie authentication, configure a protected, shared Data Protection key store.

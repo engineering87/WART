@@ -24,12 +24,15 @@ orders.MapPost("/", (Order order, IOrderService service) => service.Create(order
 app.Run();
 ```
 
+Applications that use only Minimal APIs do not need `AddControllers()`: `UseWartMiddleware` maps the controllers only when they are registered.
+
 ## Extension methods
 
 | Method | Applies to | Effect |
 |---|---|---|
 | `UseWart()` | `RouteHandlerBuilder`, `RouteGroupBuilder` | Broadcasts the calls to the endpoint, or to every endpoint of the group. |
 | `ExcludeFromWart()` | `RouteHandlerBuilder` | Suppresses events for the endpoint, even if its group uses `UseWart()`. |
+| `IncludeInWart()` | `RouteHandlerBuilder`, `RouteGroupBuilder` | Marks the endpoint, or the group, in [opt-in mode](excluding.md#opt-in-mode). |
 | `WartGroup(params string[] groups)` | `RouteHandlerBuilder` | Sends the endpoint's events only to the given SignalR groups. |
 
 ```csharp
@@ -61,6 +64,8 @@ The following parameters are never included:
 - streams, `PipeReader`, `IFormFile` and `IFormFileCollection`.
 
 **Response** (`JsonResponsePayload`) is the JSON serialization of the value returned by the handler. For `IResult` values such as `Results.Ok(order)`, it is the serialized result object, which contains the value and the status code.
+
+The event's `HttpStatusCode` is the status code of the `IResult` (for example `201` for `Results.Created(...)`), or the response status code for handlers that return a plain value.
 
 An event is generated after the handler completes; if the handler throws, no event is sent.
 

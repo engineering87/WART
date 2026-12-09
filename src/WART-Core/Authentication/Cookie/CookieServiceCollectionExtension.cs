@@ -62,7 +62,7 @@ namespace WART_Core.Authentication.Cookie
                 });
 
             // Register WART event queue service
-            services.TryAddSingleton<WartEventQueueService>();
+            services.AddWartCore();
 
             // Register the WART event worker for the cookie-authenticated hub
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WartEventWorker<WartHubCookie>>());

@@ -51,8 +51,9 @@ namespace WART_Tests.EndToEnd
         /// <param name="hubType">The WART hub type.</param>
         /// <param name="useWart">Optional custom WART pipeline configuration; defaults to UseWartMiddleware(hubType).</param>
         /// <param name="configureServices">Optional additional service configuration.</param>
+        /// <param name="addControllers">When false, MVC is not registered (Minimal API only application).</param>
         public static async Task<WartTestHost> StartAsync(HubType hubType, Action<WebApplication>? useWart = null,
-            Action<IServiceCollection>? configureServices = null)
+            Action<IServiceCollection>? configureServices = null, bool addControllers = true)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
             builder.WebHost.UseTestServer();
@@ -60,15 +61,18 @@ namespace WART_Tests.EndToEnd
 
             builder.Services.AddWartMiddleware(hubType, hubType == HubType.JwtAuthentication ? TokenKey : "");
             configureServices?.Invoke(builder.Services);
-            builder.Services.AddControllers()
-                .ConfigureApplicationPartManager(manager =>
-                {
-                    // Only the controllers defined in this file.
-                    manager.ApplicationParts.Clear();
-                    manager.ApplicationParts.Add(new AssemblyPart(typeof(WartTestHost).Assembly));
-                    manager.FeatureProviders.Add(new OnlyTypesFeatureProvider(
-                        typeof(E2eNoAuthController), typeof(E2eJwtController), typeof(E2eCookieController)));
-                });
+            if (addControllers)
+            {
+                builder.Services.AddControllers()
+                    .ConfigureApplicationPartManager(manager =>
+                    {
+                        // Only the controllers defined in this file.
+                        manager.ApplicationParts.Clear();
+                        manager.ApplicationParts.Add(new AssemblyPart(typeof(WartTestHost).Assembly));
+                        manager.FeatureProviders.Add(new OnlyTypesFeatureProvider(
+                            typeof(E2eNoAuthController), typeof(E2eJwtController), typeof(E2eCookieController)));
+                    });
+            }
 
             var app = builder.Build();
 
@@ -83,6 +87,10 @@ namespace WART_Tests.EndToEnd
             api.MapGet("/excluded", () => Results.Ok()).ExcludeFromWart();
             api.MapGet("/group", () => Results.Ok()).WartGroup("team");
             api.MapPost("/customers", (E2eCustomer customer) => Results.Ok(customer));
+            api.MapPost("/created", () => Results.Created("/min/created/1", new { id = 1 }));
+            api.MapGet("/plain", () => new { plain = true });
+            api.MapGet("/included", () => Results.Ok("included")).IncludeInWart();
+            api.MapGet("/included-and-excluded", () => Results.Ok()).IncludeInWart().ExcludeFromWart();
 
             // Cookie sign-in endpoint used by cookie hub tests.
             app.MapPost(CookieLoginPath, async (HttpContext ctx) =>
@@ -199,6 +207,13 @@ namespace WART_Tests.EndToEnd
     public sealed class E2eNoAuthController(IHubContext<WartHub> hub, ILogger<WartController> logger)
         : WartController(hub, logger)
     {
+        [HttpGet("missing")]
+        public IActionResult Missing() => NotFound(new { error = "not found" });
+
+        [HttpGet("included")]
+        [IncludeWart]
+        public IActionResult Included() => Ok("included");
+
         [HttpGet("ping/{id}")]
         public IActionResult Ping(int id, [FromQuery] string? tag) => Ok(new { id, tag });
 

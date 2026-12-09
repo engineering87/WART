@@ -47,9 +47,10 @@ Hubs are protected with **JWT** or **Cookie** authentication.
 - [Client Example](#-client-example)
 - [The WartEvent Payload](#-the-wartevent-payload)
 - [Sensitive Data Redaction](#-sensitive-data-redaction)
-- [Excluding APIs from Event Propagation](#-excluding-apis-from-event-propagation)
+- [Selecting Endpoints](#-selecting-endpoints)
 - [Group-based Event Dispatching](#-group-based-event-dispatching)
 - [Delivery Semantics](#-delivery-semantics)
+- [Configuration](#-configuration)
 - [Security Considerations](#-security-considerations)
 - [Upgrading to 8.0](#-upgrading-to-80)
 - [Building and Testing](#-building-and-testing)
@@ -62,9 +63,10 @@ Hubs are protected with **JWT** or **Cookie** authentication.
 - Works with **Controllers** (`WartControllerJwt`, `WartControllerCookie`) and **Minimal APIs** (`UseWart()` endpoint filter).
 - JWT and Cookie authentication for SignalR hub connections.
 - Sensitive values (passwords, tokens, secrets, card numbers, `[WartSensitive]` properties) redacted from events by default.
-- Opt-out per endpoint with `[ExcludeWart]` / `.ExcludeFromWart()`.
+- Opt-out per endpoint with `[ExcludeWart]` / `.ExcludeFromWart()`, or opt-in mode where only marked endpoints generate events.
 - Group-targeted dispatching with `[GroupWart("group")]` / `.WartGroup("group")`.
-- Background, channel-based delivery with bounded memory and automatic retries.
+- Background, channel-based delivery with a configurable bounded queue and automatic retries.
+- Events include method, path, HTTP status code, client address, request and response.
 
 ## 📦 Installation
 WART 8.x targets **.NET 10** (ASP.NET Core 10). Install it from [NuGet](https://www.nuget.org/packages/WART-Core):
@@ -162,7 +164,7 @@ Your application signs users in with that scheme; to customize the login and acc
 > ⚠️ Data Protection keys are persisted to a `keys` folder next to the application binaries. In production (containers, multiple instances) configure a shared, protected key store.
 
 ## 🔌 Minimal API Support
-Add `UseWart()` to an endpoint or a route group. No base controller is needed.
+Add `UseWart()` to an endpoint or a route group. No base controller is needed, and applications that use only Minimal APIs do not need `AddControllers()`.
 
 ```csharp
 using WART_Core.Enum;
@@ -240,6 +242,7 @@ Each event is sent as a JSON string:
   "UtcTimeStamp": "2026-12-09T09:15:30.123Z",
   "HttpMethod": "POST",
   "HttpPath": "/api/orders",
+  "HttpStatusCode": 201,
   "RemoteAddress": "203.0.113.10",
   "JsonRequestPayload": { "order": { "id": 42, "item": "book" } },
   "JsonResponsePayload": { "id": 42, "item": "book", "status": "created" },
@@ -264,8 +267,8 @@ builder.Services.Configure<WartOptions>(options =>
 
 See [Sensitive data](https://engineering87.github.io/WART/guide/sensitive-data.html) for the full rules.
 
-## 🚫 Excluding APIs from Event Propagation
-Decorate an action (or a whole controller) with `[ExcludeWart]` to prevent it from generating events, for example for endpoints that return sensitive data:
+## 🚦 Selecting Endpoints
+By default every WART endpoint generates events. Decorate an action (or a whole controller) with `[ExcludeWart]` to prevent it from generating events, for example for endpoints that return sensitive data:
 
 ```csharp
 [HttpGet("{id}")]
@@ -278,6 +281,18 @@ public ActionResult<TestEntity> Get(int id)
 ```
 
 For Minimal APIs use `.ExcludeFromWart()`.
+
+In large APIs it can be simpler to list the endpoints that **should** generate events. Enable the opt-in mode and mark them with `[IncludeWart]` (Minimal APIs: `.IncludeInWart()`); `[ExcludeWart]` still wins:
+
+```csharp
+builder.Services.Configure<WartOptions>(o => o.EndpointSelection = WartEndpointSelection.OptIn);
+
+[HttpPost]
+[IncludeWart]
+public ActionResult<Order> Create(Order order) => _orders.Create(order);
+
+app.MapPost("/api/payments", (Payment p) => Results.Created($"/api/payments/{p.Id}", p)).UseWart().IncludeInWart();
+```
 
 ## 👥 Group-based Event Dispatching
 Events can be restricted to one or more SignalR groups.
@@ -306,9 +321,32 @@ Group subscription requires an **authenticated** connection (JWT or Cookie hub).
 ## 🚚 Delivery Semantics
 - Events are queued in memory and sent by a background worker, so API responses are never delayed by SignalR.
 - While no client is connected, events are kept in the queue and delivered when the first client connects.
-- The queue holds at most **10,000** events; when it is full the **oldest** events are dropped.
+- The queue holds at most **10,000** events by default (`WartOptions.QueueCapacity`); when it is full the **oldest** events are dropped.
 - A failed send is retried up to **5** times with exponential backoff (200 ms, doubling at each attempt), then dropped.
 - The queue is per process: in a scaled-out deployment, each instance broadcasts its own events (use a SignalR backplane such as Azure SignalR or Redis to reach clients connected to other instances).
+
+## 🧩 Configuration
+WART works without configuration. To change its behaviour, configure `WartOptions` after `AddWartMiddleware`, in code or from `appsettings.json`:
+
+```csharp
+builder.Services.Configure<WartOptions>(options =>
+{
+    options.QueueCapacity = 50_000;                              // default 10,000
+    options.EndpointSelection = WartEndpointSelection.OptIn;     // default All
+    options.SensitiveKeywords.Add("taxcode");                    // added to the defaults
+});
+
+// or: builder.Services.Configure<WartOptions>(builder.Configuration.GetSection("Wart"));
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `QueueCapacity` | `10000` | Maximum number of events waiting to be sent; the oldest are dropped when full. |
+| `EndpointSelection` | `All` | `All` or `OptIn` (only `[IncludeWart]` / `.IncludeInWart()` endpoints). |
+| `RedactSensitiveData` | `true` | Replaces sensitive values with `"***"` in events. |
+| `SensitiveKeywords` | passwords, tokens, secrets, ... | Keywords that identify sensitive property names. |
+
+Invalid values stop the application at startup. See [Configuration](https://engineering87.github.io/WART/guide/configuration.html).
 
 ## 🔐 Security Considerations
 WART broadcasts request arguments, response bodies, paths and client IP addresses. Treat the hub as a sensitive data feed:

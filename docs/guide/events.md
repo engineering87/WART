@@ -9,6 +9,7 @@ Each API call is described by a <xref:WART_Core.Entity.WartEvent>. Clients recei
   "UtcTimeStamp": "2026-12-09T09:15:30.123Z",
   "HttpMethod": "POST",
   "HttpPath": "/api/orders",
+  "HttpStatusCode": 201,
   "RemoteAddress": "203.0.113.10",
   "JsonRequestPayload": { "order": { "id": 42, "item": "book" } },
   "JsonResponsePayload": { "id": 42, "item": "book", "status": "created" },
@@ -25,6 +26,7 @@ Each API call is described by a <xref:WART_Core.Entity.WartEvent>. Clients recei
 | `UtcTimeStamp` | `DateTime` | Creation time in UTC. Prefer it for storage and comparisons. |
 | `HttpMethod` | `string` | HTTP method, e.g. `GET`, `POST`. |
 | `HttpPath` | `string` | Request path, e.g. `/api/orders/42` (without query string). |
+| `HttpStatusCode` | `int` | Response status code, e.g. `200`, `201`, `404`. |
 | `RemoteAddress` | `string` | Client IP address. See [forwarded headers](hubs.md#forwarded-headers). |
 | `JsonRequestPayload` | JSON | Request arguments, one property per parameter. See [Controllers](controllers.md#what-is-captured) and [Minimal APIs](minimal-apis.md#what-is-captured). |
 | `JsonResponsePayload` | JSON | The response value. |

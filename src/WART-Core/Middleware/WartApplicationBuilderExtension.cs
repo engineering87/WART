@@ -1,6 +1,7 @@
 // (c) 2021 Francesco Del Re <francesco.delre.87@gmail.com>
 // This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -38,6 +39,16 @@ namespace WART_Core.Middleware
         }
 
         /// <summary>
+        /// Maps the controllers only when the application registered them (AddControllers, AddMvc, ...):
+        /// applications that use only Minimal APIs do not have to register MVC.
+        /// </summary>
+        private static void MapControllersIfRegistered(IEndpointRouteBuilder endpoints)
+        {
+            if (endpoints.ServiceProvider.GetService<ApplicationPartManager>() is not null)
+                endpoints.MapControllers();
+        }
+
+        /// <summary>
         /// Maps the JWT hub and records its path, so the JWT handler accepts
         /// query-string tokens only for hub requests.
         /// </summary>
@@ -71,7 +82,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 endpoints.MapHub<WartHub>(NormalizeHubPath(DefaultHubName));
             });
 
@@ -101,7 +112,7 @@ namespace WART_Core.Middleware
                     {
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHub>(NormalizeHubPath(DefaultHubName));
                         });
                         break;
@@ -112,7 +123,7 @@ namespace WART_Core.Middleware
                         app.UseJwtMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             MapJwtHub(endpoints, NormalizeHubPath(DefaultHubName));
                         });
                         break;
@@ -122,7 +133,7 @@ namespace WART_Core.Middleware
                         app.UseCookieMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHubCookie>(NormalizeHubPath(DefaultHubName));
                         });
                         break;
@@ -161,7 +172,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 endpoints.MapHub<WartHub>(NormalizeHubPath(hubName));
             });
 
@@ -203,7 +214,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 foreach (var path in unique)
                     endpoints.MapHub<WartHub>(path);
             });
@@ -237,7 +248,7 @@ namespace WART_Core.Middleware
                     {
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHub>(NormalizeHubPath(hubName));
                         });
                         break;
@@ -248,7 +259,7 @@ namespace WART_Core.Middleware
                         app.UseJwtMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             MapJwtHub(endpoints, NormalizeHubPath(hubName));
                         });
                         break;
@@ -258,7 +269,7 @@ namespace WART_Core.Middleware
                         app.UseCookieMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHubCookie>(NormalizeHubPath(hubName));
                         });
                         break;
@@ -296,7 +307,7 @@ namespace WART_Core.Middleware
                 case HubType.NoAuthentication:
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
                             endpoints.MapHub<WartHub>(path);
                     });
@@ -307,7 +318,7 @@ namespace WART_Core.Middleware
                     app.UseJwtMiddleware();
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
                             MapJwtHub(endpoints, path);
                     });
@@ -317,7 +328,7 @@ namespace WART_Core.Middleware
                     app.UseCookieMiddleware();
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
                             endpoints.MapHub<WartHubCookie>(path);
                     });

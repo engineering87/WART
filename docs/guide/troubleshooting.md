@@ -5,6 +5,7 @@
 - **Is the endpoint broadcast?** Controllers must inherit from a WART base controller; Minimal API endpoints need `.UseWart()`.
 - **Does the action return a value?** Only results with a value (`ObjectResult`) generate events. `NoContent()`, `Ok()` without a value and exceptions do not. See [Controllers](controllers.md#what-generates-an-event).
 - **Is the endpoint excluded?** Check for `[ExcludeWart]` on the action, the controller, or `ExcludeFromWart()`.
+- **Is opt-in mode enabled?** With `WartOptions.EndpointSelection = OptIn`, only endpoints marked with `[IncludeWart]` / `IncludeInWart()` generate events ([Selecting endpoints](excluding.md#opt-in-mode)).
 - **Is it group-restricted?** With `[GroupWart]`, only clients that connected with `?WartGroup=<name>` receive the event, and group names are case-sensitive.
 - **Do the hub types match?** The base controller, `AddWartMiddleware` and `UseWartMiddleware` must use the same hub type (for example `WartControllerJwt` with `HubType.JwtAuthentication`).
 - **Enable debug logging** for `WART_Core` to see each event being sent ([Delivery semantics](delivery.md#logging)).
@@ -37,4 +38,4 @@ Arguments that are services, infrastructure types (`HttpContext`, `CancellationT
 
 ## Old events arrive when the first client connects
 
-Events are queued while no client is connected and delivered when one connects (up to 10,000, oldest dropped). See [Delivery semantics](delivery.md).
+Events are queued while no client is connected and delivered when one connects (up to `WartOptions.QueueCapacity`, 10,000 by default, oldest dropped). See [Delivery semantics](delivery.md).

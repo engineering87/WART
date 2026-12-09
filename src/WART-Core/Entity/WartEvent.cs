@@ -42,6 +42,11 @@ namespace WART_Core.Entity
         public string HttpPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// HTTP status code of the response (e.g., 200, 201, 404). 0 when unknown.
+        /// </summary>
+        public int HttpStatusCode { get; set; }
+
+        /// <summary>
         /// Remote client address (e.g., IP or "host:port") that originated the request.
         /// </summary>
         public string RemoteAddress { get; set; } = string.Empty;

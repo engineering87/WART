@@ -29,8 +29,8 @@ namespace WART_Core.Filters
             var endpoint = context.HttpContext.GetEndpoint();
             var metadata = endpoint?.Metadata;
 
-            // If the endpoint is decorated with ExcludeWartAttribute, skip processing.
-            if (metadata?.GetMetadata<ExcludeWartAttribute>() is not null)
+            // Skip endpoints excluded with ExcludeFromWart(), or not included in opt-in mode.
+            if (!WartEndpointSelector.ShouldCapture(metadata ?? (IEnumerable<object>)[], context.HttpContext.RequestServices))
             {
                 return await next(context);
             }
@@ -50,7 +50,13 @@ namespace WART_Core.Filters
                 httpMethod: httpContext.Request.Method,
                 httpPath: httpContext.Request.Path,
                 remoteAddress: httpContext.Connection.RemoteIpAddress?.ToString()
-            );
+            )
+            {
+                // IResult values (Results.Ok, Results.Created, ...) carry the status code.
+                HttpStatusCode = result is IStatusCodeHttpResult { StatusCode: int statusCode }
+                    ? statusCode
+                    : httpContext.Response.StatusCode
+            };
 
             // Remove sensitive values before the event leaves the request.
             PayloadRedactor.Apply(wartEvent, httpContext.RequestServices);

@@ -31,7 +31,8 @@
 | **Hub type** | <xref:WART_Core.Enum.HubType> selects the authentication mode used by the hub. |
 | **Event** | A <xref:WART_Core.Entity.WartEvent> describing one API call. Clients receive it as a JSON string. |
 | **Group** | A SignalR group. Endpoints decorated with <xref:WART_Core.Filters.GroupWartAttribute> send events only to the clients in those groups. |
-| **Exclusion** | Endpoints decorated with <xref:WART_Core.Filters.ExcludeWartAttribute> never generate events. |
+| **Selection** | Endpoints decorated with <xref:WART_Core.Filters.ExcludeWartAttribute> never generate events. In opt-in mode, only endpoints decorated with <xref:WART_Core.Filters.IncludeWartAttribute> do. |
+| **Options** | <xref:WART_Core.Configuration.WartOptions> configures the queue capacity, the endpoint selection and the redaction of sensitive data. |
 
 ## Requirements
 

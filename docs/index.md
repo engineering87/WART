@@ -28,7 +28,7 @@ Dashboards, audit consoles, monitoring tools and collaborative UIs often need to
   </div></div></div>
   <div class="col"><div class="card h-100"><div class="card-body">
     <h3 class="h5 card-title">Secure by default</h3>
-    <p class="card-text">Hubs are protected with JWT or Cookie authentication; payloads are never written to logs.</p>
+    <p class="card-text">Hubs are protected with JWT or Cookie authentication; sensitive values are redacted from events and payloads are never written to logs.</p>
   </div></div></div>
   <div class="col"><div class="card h-100"><div class="card-body">
     <h3 class="h5 card-title">Non-blocking delivery</h3>
@@ -36,11 +36,11 @@ Dashboards, audit consoles, monitoring tools and collaborative UIs often need to
   </div></div></div>
   <div class="col"><div class="card h-100"><div class="card-body">
     <h3 class="h5 card-title">Targeted dispatching</h3>
-    <p class="card-text">Send events to specific SignalR groups with <code>[GroupWart]</code>, or opt endpoints out with <code>[ExcludeWart]</code>.</p>
+    <p class="card-text">Send events to specific SignalR groups with <code>[GroupWart]</code>, opt endpoints out with <code>[ExcludeWart]</code>, or broadcast only the endpoints you opt in.</p>
   </div></div></div>
   <div class="col"><div class="card h-100"><div class="card-body">
     <h3 class="h5 card-title">Rich, typed events</h3>
-    <p class="card-text">Each <code>WartEvent</code> carries method, path, client address, timestamps, request and response.</p>
+    <p class="card-text">Each <code>WartEvent</code> carries method, path, status code, client address, timestamps, request and response.</p>
   </div></div></div>
   <div class="col"><div class="card h-100"><div class="card-body">
     <h3 class="h5 card-title">Any SignalR client</h3>

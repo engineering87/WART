@@ -15,7 +15,7 @@ WART decouples your API from SignalR: capturing an event only writes it to an in
 | API latency | Not affected: the HTTP response does not wait for the event to be sent. |
 | Ordering | Events are sent in the order they were queued. A failed event that is retried is queued again at the end, so it can arrive after later events. |
 | No clients connected | Events stay in the queue and are delivered when the first client connects. |
-| Queue capacity | **10,000** events. When the queue is full, the **oldest** events are dropped. |
+| Queue capacity | **10,000** events by default, configurable with `WartOptions.QueueCapacity` ([Configuration](configuration.md)). When the queue is full, the **oldest** events are dropped. |
 | Retries | A failed send is retried up to **5** times with exponential backoff (200 ms, 400 ms, 800 ms, 1.6 s, 3.2 s), then dropped and a warning is logged. |
 | Duplicates | Possible when a send to several groups partially fails and is retried. Use `EventId` to de-duplicate. |
 | Persistence | None. Events in the queue are lost when the process stops. |

@@ -22,17 +22,22 @@ Security hardening and bug fixes. **Contains breaking changes**: see [Upgrading 
 ### Changed
 
 - Minimal API request arguments are keyed by parameter name instead of `arg0`, `arg1`, ...
-- The event queue is bounded to 10,000 events and drops the oldest when full.
+- The event queue is bounded (10,000 events by default, configurable) and drops the oldest when full.
 - The package no longer depends on `Duende.AspNetCore.Authentication.OAuth2Introspection`.
 
 ### Fixed
 
+- Applications that use only Minimal APIs no longer fail at startup: `UseWartMiddleware` maps the controllers only when `AddControllers()` was called.
+- The Minimal API sample starts again, uses a JWT-authenticated hub and registers the endpoints API explorer required by Swagger.
 - `CancellationToken`, `HttpContext`, injected services, streams and uploaded files no longer cause the whole request payload to be empty: they are skipped.
 - `WartEvent` can be deserialized with `System.Text.Json`.
 - The event worker stops cleanly when the queue is completed instead of spinning.
 
 ### Added
 
+- `WartEvent.HttpStatusCode`: the response status code of the call.
+- `WartOptions`, configurable in code or from configuration and validated at startup: queue capacity (`QueueCapacity`), endpoint selection (`EndpointSelection`) and sensitive data redaction.
+- Opt-in mode: with `EndpointSelection = OptIn`, only endpoints marked with `[IncludeWart]` / `IncludeInWart()` generate events.
 - XML documentation, Source Link and symbol package.
 - Documentation site: <https://engineering87.github.io/WART/>.
 - Signed build provenance attestation for the released package.

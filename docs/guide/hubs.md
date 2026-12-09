@@ -25,7 +25,7 @@ Leading and trailing slashes are ignored and duplicates are removed. All the pat
 |---|---|
 | Authentication | JWT bearer or cookie scheme, depending on the hub type ([Authentication](authentication.md)). |
 | SignalR | Handshake timeout 15 s, keep-alive 15 s, client timeout 30 s. Detailed errors only in the `Development` environment. |
-| Event queue | <xref:WART_Core.Services.WartEventQueueService>, singleton, bounded to 10,000 events. |
+| Event queue | <xref:WART_Core.Services.WartEventQueueService>, singleton, bounded to `WartOptions.QueueCapacity` events (10,000 by default). |
 | Worker | <xref:WART_Core.Services.WartEventWorker`1> hosted service for the selected hub. |
 | Response compression | Brotli and Gzip (fastest level), HTTPS included. |
 | Forwarded headers | `X-Forwarded-For` and `X-Forwarded-Proto`. |
@@ -33,7 +33,7 @@ Leading and trailing slashes are ignored and duplicates are removed. All the pat
 
 ### `UseWartMiddleware`
 
-Adds, in this order: forwarded headers, response compression, routing, authentication and authorization (for JWT and Cookie hubs), then maps the controllers and the hub.
+Adds, in this order: forwarded headers, response compression, routing, authentication and authorization (for JWT and Cookie hubs), then maps the hub and, when the application registered them with `AddControllers()`, the controllers.
 
 Because it calls `UseRouting` and maps the endpoints itself, call `UseWartMiddleware` **after** middleware that must run first (exception handler, HTTPS redirection, static files, CORS) and before `app.Run()`:
 

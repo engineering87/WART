@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 using System;
 using System.Collections.Generic;
+using WART_Core.Services;
 
 namespace WART_Core.Configuration
 {
@@ -47,6 +48,18 @@ namespace WART_Core.Configuration
         /// </summary>
         public ISet<string> SensitiveKeywords { get; } =
             new HashSet<string>(DefaultSensitiveKeywords, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Maximum number of events kept in the queue while they wait to be sent.
+        /// When the queue is full the oldest events are dropped, so memory stays bounded.
+        /// Must be at least 1. Default: <see cref="WartEventQueueService.DefaultCapacity"/> (10,000).
+        /// </summary>
+        public int QueueCapacity { get; set; } = WartEventQueueService.DefaultCapacity;
+
+        /// <summary>
+        /// Defines which endpoints generate events. Default: <see cref="WartEndpointSelection.All"/>.
+        /// </summary>
+        public WartEndpointSelection EndpointSelection { get; set; } = WartEndpointSelection.All;
 
         /// <summary>
         /// The value written in place of a sensitive value.

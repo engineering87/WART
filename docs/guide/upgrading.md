@@ -49,6 +49,9 @@ Successful sends are logged at `Debug` instead of `Information`, and payloads ar
 
 ## Fixes and improvements
 
+- Events include the response status code (`HttpStatusCode`).
+- The queue capacity and the endpoint selection (opt-in mode) can be configured with `WartOptions` ([Configuration](configuration.md)).
+- Applications that use only Minimal APIs no longer need `AddControllers()`; previously `UseWartMiddleware` failed at startup without it.
 - `WartEvent` can be deserialized with `System.Text.Json` on the client; previously deserialization failed.
 - The worker stops cleanly when the queue is completed, instead of spinning.
 - The package no longer depends on `Duende.AspNetCore.Authentication.OAuth2Introspection`.

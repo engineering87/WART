@@ -39,7 +39,7 @@ namespace WART_Core.Controllers
         /// </summary>
         public override void OnActionExecuting(ActionExecutingContext context)
         {
-            if (context is not null)
+            if (context is not null && WartEndpointSelector.ShouldCapture(context.Filters, context.HttpContext?.RequestServices))
             {
                 // Parameters bound from DI ([FromServices]) or special sources (CancellationToken, IFormFile, ...)
                 // are not part of the request payload and are frequently not serializable.
@@ -68,10 +68,9 @@ namespace WART_Core.Controllers
         {
             if (context?.Result is ObjectResult objectResult)
             {
-                // Opt-out if ExcludeWartAttribute is present
-                var excluded = context.Filters.OfType<ExcludeWartAttribute>().Any();
-
-                if (!excluded && context.HttpContext.Items.TryGetValue(ItemsRequestKey, out var snapshotObj))
+                // The snapshot exists only for endpoints that generate events (see OnActionExecuting).
+                if (WartEndpointSelector.ShouldCapture(context.Filters, context.HttpContext?.RequestServices)
+                    && context.HttpContext.Items.TryGetValue(ItemsRequestKey, out var snapshotObj))
                 {
                     var http = context.HttpContext;
 
@@ -81,7 +80,11 @@ namespace WART_Core.Controllers
                         httpMethod: http?.Request.Method,
                         httpPath: http?.Request.Path,
                         remoteAddress: http?.Connection.RemoteIpAddress?.ToString()
-                    );
+                    )
+                    {
+                        // OkObjectResult, CreatedResult, ... carry the status code; a plain ObjectResult means 200.
+                        HttpStatusCode = objectResult.StatusCode ?? http?.Response.StatusCode ?? 200
+                    };
 
                     // Remove sensitive values before the event leaves the request.
                     PayloadRedactor.Apply(wartEvent, http?.RequestServices);

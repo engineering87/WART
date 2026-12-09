@@ -50,7 +50,7 @@ namespace WART_Core.Middleware
             services.AddLogging(configure => configure.AddConsole());
 
             // Register WART event queue as a singleton service.
-            services.TryAddSingleton<WartEventQueueService>();
+            services.AddWartCore();
 
             // Register the WART event worker as a hosted service.
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WartEventWorker<WartHub>>());

@@ -44,7 +44,7 @@ An event is generated when the action completes and its result is an `ObjectResu
 | `File(...)`, `Redirect(...)`, views | ❌ |
 | An unhandled exception | ❌ |
 
-The event's `HttpMethod` and `HttpPath` are the request method and path; `RemoteAddress` is the client IP address (honouring `X-Forwarded-For`, see [Hub configuration](hubs.md#forwarded-headers)).
+The event's `HttpMethod` and `HttpPath` are the request method and path; `HttpStatusCode` is the status code of the result (for example `201` for `Created(...)`, `404` for `NotFound(value)`); `RemoteAddress` is the client IP address (honouring `X-Forwarded-For`, see [Hub configuration](hubs.md#forwarded-headers)).
 
 ## What is captured
 
@@ -66,7 +66,7 @@ If a single argument cannot be serialized it is skipped, while the other argumen
 
 ## Controlling events
 
-- Decorate an action or a whole controller with <xref:WART_Core.Filters.ExcludeWartAttribute> to suppress its events. See [Excluding endpoints](excluding.md).
+- Decorate an action or a whole controller with <xref:WART_Core.Filters.ExcludeWartAttribute> to suppress its events, or, in [opt-in mode](excluding.md#opt-in-mode), with <xref:WART_Core.Filters.IncludeWartAttribute> to enable them. See [Selecting endpoints](excluding.md).
 - Decorate an action or a controller with <xref:WART_Core.Filters.GroupWartAttribute> to deliver events only to specific SignalR groups. See [Groups](groups.md).
 
 ## Controllers that do not broadcast

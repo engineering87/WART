@@ -299,5 +299,94 @@ namespace WART_Tests.EndToEnd
             Assert.Equal("***", login.GetProperty("UserName").GetString());
             Assert.Equal("visible", login.GetProperty("Password").GetString());
         }
+
+        [Fact]
+        public async Task Events_Carry_The_Http_Status_Code()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.JwtAuthentication);
+            var token = WartTestHost.CreateJwt();
+            var events = await host.ConnectAsync(accessToken: token);
+            var client = host.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            async Task<(string Path, int Status)> CallAsync(Func<Task<HttpResponseMessage>> call)
+            {
+                var response = await call();
+                var evt = Parse(await events.NextAsync());
+                Assert.Equal((int)response.StatusCode, evt.GetProperty("HttpStatusCode").GetInt32());
+                return (evt.GetProperty("HttpPath").GetString()!, evt.GetProperty("HttpStatusCode").GetInt32());
+            }
+
+            // Controllers: Created(...) and Ok(...)
+            Assert.Equal(("/e2e/jwt/items", 201), await CallAsync(() => client.PostAsJsonAsync("/e2e/jwt/items", new E2eItem(1, "one"), Ct)));
+            // Minimal APIs: IResult and plain values
+            Assert.Equal(("/min/created", 201), await CallAsync(() => client.PostAsync("/min/created", null, Ct)));
+            Assert.Equal(("/min/ping", 200), await CallAsync(() => client.GetAsync("/min/ping", Ct)));
+            Assert.Equal(("/min/plain", 200), await CallAsync(() => client.GetAsync("/min/plain", Ct)));
+        }
+
+        [Fact]
+        public async Task Error_Responses_With_A_Value_Carry_Their_Status_Code()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.NoAuthentication);
+            var events = await host.ConnectAsync();
+
+            var response = await host.CreateClient().GetAsync("/e2e/noauth/missing", Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+            Assert.Equal(404, Parse(await events.NextAsync()).GetProperty("HttpStatusCode").GetInt32());
+        }
+
+        [Fact]
+        public async Task OptIn_Mode_Generates_Events_Only_For_Included_Endpoints()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.NoAuthentication,
+                configureServices: services => services.Configure<WartOptions>(o => o.EndpointSelection = WartEndpointSelection.OptIn));
+            var events = await host.ConnectAsync();
+            var client = host.CreateClient();
+
+            // Not included: no events
+            await client.GetAsync("/e2e/noauth/ping/1", Ct);
+            await client.GetAsync("/min/ping", Ct);
+            // Included and excluded: exclusion wins
+            await client.GetAsync("/min/included-and-excluded", Ct);
+            // Included
+            await client.GetAsync("/e2e/noauth/included", Ct);
+            await client.GetAsync("/min/included", Ct);
+
+            var first = Parse(await events.NextAsync()).GetProperty("HttpPath").GetString();
+            var second = Parse(await events.NextAsync()).GetProperty("HttpPath").GetString();
+            Assert.Equal(["/e2e/noauth/included", "/min/included"], new[] { first, second }.Order().ToArray());
+            Assert.False(await events.ReceivesAnyAsync(Silence));
+        }
+
+        [Fact]
+        public async Task IncludeWart_Has_No_Effect_In_Default_Mode()
+        {
+            await using var host = await WartTestHost.StartAsync(HubType.NoAuthentication);
+            var events = await host.ConnectAsync();
+
+            await host.CreateClient().GetAsync("/e2e/noauth/ping/3", Ct);
+
+            Assert.Equal("/e2e/noauth/ping/3", Parse(await events.NextAsync()).GetProperty("HttpPath").GetString());
+        }
+
+        [Theory]
+        [InlineData(HubType.NoAuthentication)]
+        [InlineData(HubType.JwtAuthentication)]
+        [InlineData(HubType.CookieAuthentication)]
+        public async Task Minimal_Api_Only_Application_Starts_Without_Registering_Controllers(HubType hubType)
+        {
+            // Regression: UseWartMiddleware used to call MapControllers() unconditionally,
+            // which throws at startup when AddControllers() was not called.
+            await using var host = await WartTestHost.StartAsync(hubType, addControllers: false);
+            var token = hubType == HubType.JwtAuthentication ? WartTestHost.CreateJwt() : null;
+            var cookie = hubType == HubType.CookieAuthentication ? await host.LoginWithCookieAsync() : null;
+            var events = await host.ConnectAsync(accessToken: token, cookie: cookie);
+
+            await host.CreateClient().GetAsync("/min/ping", Ct);
+
+            Assert.Equal("/min/ping", Parse(await events.NextAsync()).GetProperty("HttpPath").GetString());
+        }
     }
 }

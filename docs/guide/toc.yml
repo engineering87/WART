@@ -18,12 +18,14 @@
       href: events.md
     - name: Sensitive data
       href: sensitive-data.md
-    - name: Excluding endpoints
+    - name: Selecting endpoints
       href: excluding.md
     - name: Groups
       href: groups.md
     - name: Delivery semantics
       href: delivery.md
+- name: Configuration
+  href: configuration.md
 - name: Clients
   href: clients.md
 - name: Security

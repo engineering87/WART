@@ -45,6 +45,18 @@ namespace WART_Core.Middleware
         }
 
         /// <summary>
+        /// Marks a Minimal API endpoint, or all the endpoints of a route group, as generating WART events when
+        /// <see cref="Configuration.WartOptions.EndpointSelection"/> is <see cref="Configuration.WartEndpointSelection.OptIn"/>.
+        /// The endpoint must also use <see cref="UseWart(RouteHandlerBuilder)"/>.
+        /// </summary>
+        /// <param name="builder">The route handler or route group builder.</param>
+        /// <returns>The builder for chaining.</returns>
+        public static TBuilder IncludeInWart<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
+        {
+            return builder.WithMetadata(new IncludeWartAttribute());
+        }
+
+        /// <summary>
         /// Directs WART SignalR events for this Minimal API endpoint to specific groups.
         /// </summary>
         /// <param name="builder">The route handler builder.</param>

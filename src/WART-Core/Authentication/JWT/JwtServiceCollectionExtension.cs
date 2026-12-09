@@ -149,7 +149,7 @@ namespace WART_Core.Authentication.JWT
             });
 
             // Register WART event queue as a singleton service.
-            services.TryAddSingleton<WartEventQueueService>();
+            services.AddWartCore();
 
             // Registry of mapped hub paths (filled by UseWartMiddleware).
             services.TryAddSingleton<WartHubPathRegistry>();
