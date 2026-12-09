@@ -69,6 +69,7 @@ namespace WART_Core.Entity
         /// Private constructor used for JSON deserialization.
         /// This constructor is necessary for deserializing a `WartEvent` object from JSON.
         /// </summary>
+        [JsonConstructor]
         private WartEvent() { }
 
         /// <summary>

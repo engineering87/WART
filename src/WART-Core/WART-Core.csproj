@@ -7,12 +7,15 @@
     <Authors>Francesco Del Re</Authors>
     <Company>Francesco Del Re</Company>
     <Description>Transforms REST APIs into SignalR events, bringing real-time interaction to your applications</Description>
-    <Copyright>MIT</Copyright>
+    <Copyright>Copyright (c) 2019-2026 Francesco Del Re</Copyright>
     <PackageProjectUrl>https://github.com/engineering87/WART</PackageProjectUrl>
     <RepositoryUrl>https://github.com/engineering87/WART</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>signalr;realtime;real-time;webapi;rest;aspnetcore;minimal-api;events;websocket;jwt</PackageTags>
+    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageLicenseExpression></PackageLicenseExpression>
-    <Version>7.1.0</Version>
+    <Version>8.0.0</Version>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

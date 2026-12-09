@@ -1,4 +1,12 @@
-# WART - WebApi Real Time
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo.svg">
+    <img src="https://raw.githubusercontent.com/engineering87/WART/develop/assets/wart-logo.png" alt="WART - WebAPI Real Time" width="300">
+  </picture>
+</p>
+
+# WART - WebAPI Real Time
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Nuget](https://img.shields.io/nuget/v/WART-Core?style=plastic)](https://www.nuget.org/packages/WART-Core)
@@ -7,173 +15,142 @@
 [![stars - wart](https://img.shields.io/github/stars/engineering87/WART?style=social)](https://github.com/engineering87/WART)
 [![Sponsor me](https://img.shields.io/badge/Sponsor-❤-pink)](https://github.com/sponsors/engineering87)
 
-<img src="https://github.com/engineering87/WART/blob/develop/wart_logo.jpg" width="300">
-
-WART is a lightweight C# .NET library that forwards your Web API calls directly to a SignalR Hub.  
-It works with both **Controllers** and **Minimal APIs**, broadcasting rich, structured events containing request and response details in **real-time**.  
-Supports **JWT** and **Cookie Authentication** for secure communication.
+WART is a lightweight C# .NET library that forwards your Web API calls directly to a SignalR hub.
+It works with both **Controllers** and **Minimal APIs**, broadcasting structured events with request and response details in **real time**.
+Hubs are protected with **JWT** or **Cookie** authentication.
 
 ## 📑 Table of Contents
 - [Features](#-features)
+- [Requirements](#-requirements)
 - [Installation](#-installation)
-- [How It Works](#️-how-it-works)
-- [Usage](#-usage)
-  - [Basic Setup](#basic-setup)
-  - [Using JWT Authentication](#using-jwt-authentication)
-  - [Custom Hub Names](#custom-hub-names)
-  - [Multiple Hubs](#multiple-hubs)
-  - [Client Example](#client-example)
-- [Supported Authentication Modes](#-supported-authentication-modes)
+- [How It Works](#-how-it-works)
+- [Quick Start (JWT)](#-quick-start-jwt)
+- [Cookie Authentication](#-cookie-authentication)
 - [Minimal API Support](#-minimal-api-support)
+- [Hub Names and Multiple Hubs](#-hub-names-and-multiple-hubs)
+- [Client Example](#-client-example)
+- [The WartEvent Payload](#-the-wartevent-payload)
 - [Excluding APIs from Event Propagation](#-excluding-apis-from-event-propagation)
 - [Group-based Event Dispatching](#-group-based-event-dispatching)
-- [NuGet](#-nuget)
+- [Delivery Semantics](#-delivery-semantics)
+- [Security Considerations](#-security-considerations)
+- [Upgrading to 8.0](#-upgrading-to-80)
+- [Building and Testing](#-building-and-testing)
 - [Contributing](#-contributing)
 - [License](#-license)
 - [Contact](#-contact)
 
 ## ✨ Features
-- Converts REST API calls into SignalR events, enabling real-time communication.
-- Works with both **Controllers** and **Minimal APIs**.
-- Provides controllers (`WartController`, `WartControllerJwt`, `WartControllerCookie`) for automatic SignalR event broadcasting.
-- Provides `UseWart()` endpoint filter for Minimal API support.
-- Supports JWT authentication for SignalR hub connections.
-- Allows API exclusion from event broadcasting with `[ExcludeWart]` attribute.
-- Enables group-specific event dispatching with `[GroupWart("group_name")]`.
-- Configurable middleware (`AddWartMiddleware`) for flexible integration.
+- Turns REST API calls into SignalR events for real-time clients.
+- Works with **Controllers** (`WartControllerJwt`, `WartControllerCookie`) and **Minimal APIs** (`UseWart()` endpoint filter).
+- JWT and Cookie authentication for SignalR hub connections.
+- Opt-out per endpoint with `[ExcludeWart]` / `.ExcludeFromWart()`.
+- Group-targeted dispatching with `[GroupWart("group")]` / `.WartGroup("group")`.
+- Background, channel-based delivery with bounded memory and automatic retries.
+
+## 📋 Requirements
+- .NET 10 (ASP.NET Core 10) or later.
 
 ## 📦 Installation
-Install from **NuGet**
+Install from **NuGet**:
 
 ```bash
 dotnet add package WART-Core
 ```
 
-### ⚙️ How it works
-**Controllers:** WART overrides `OnActionExecuting` and `OnActionExecuted` in a custom base controller.  
-**Minimal APIs:** WART uses an `IEndpointFilter` (`WartEndpointFilter`) that intercepts the request pipeline.
+## ⚙️ How It Works
+**Controllers:** WART overrides `OnActionExecuting` and `OnActionExecuted` in a base controller.
+**Minimal APIs:** WART uses an `IEndpointFilter` (`WartEndpointFilter`).
 
-In both cases, for every API request/response:
-1) Captures request and response data.
-2) Wraps them in a `WartEvent`.
-3) Publishes it through a SignalR Hub to all connected clients.
+For every API request, WART:
+1. Captures the request arguments and the response.
+2. Wraps them in a `WartEvent`.
+3. Enqueues the event; a background worker publishes it through the SignalR hub with the method name `Send`.
 
-## 🚀 Usage
-### Basic Setup
-Extend your API controllers from `WartController`:
+## 🚀 Quick Start (JWT)
+
+Register WART in `Program.cs`:
 
 ```csharp
+using WART_Core.Enum;
+using WART_Core.Middleware;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers();
+
+// The signing key must be at least 32 bytes (256 bits). Keep it out of source control.
+var jwtKey = builder.Configuration["Wart:JwtKey"]!;
+builder.Services.AddWartMiddleware(HubType.JwtAuthentication, jwtKey);
+
+var app = builder.Build();
+
+// Maps your controllers and the hub at /warthub.
+app.UseWartMiddleware(HubType.JwtAuthentication);
+
+app.Run();
+```
+
+Extend your API controllers from `WartControllerJwt`:
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using WART_Core.Controllers;
 using WART_Core.Hubs;
 
 [ApiController]
 [Route("api/[controller]")]
-public class TestController : WartController
+public class OrdersController : WartControllerJwt
 {
-    public TestController(IHubContext<WartHub> hubContext, ILogger<WartController> logger)
+    public OrdersController(IHubContext<WartHubJwt> hubContext, ILogger<WartControllerJwt> logger)
         : base(hubContext, logger) { }
+
+    [HttpGet("{id}")]
+    public ActionResult<Order> Get(int id) => new Order(id);
 }
 ```
 
-Register WART in `Startup.cs`:
+Only actions returning an `ObjectResult` (e.g. `Ok(value)`, `ActionResult<T>`) generate events.
+
+### JWT validation rules
+- The signing key (HMAC-SHA256) must be at least **32 bytes**; shorter keys fail at startup.
+- Tokens must have an expiration (`exp`); `exp` and `nbf` are validated with no clock skew.
+- To validate issuer and audience, register WART with `AddJwtMiddleware` instead of `AddWartMiddleware`:
+
+  ```csharp
+  using WART_Core.Authentication.JWT;
+
+  builder.Services.AddJwtMiddleware(jwtKey, validIssuer: "https://issuer", validAudience: "wart-clients");
+  ```
+- Clients send the token in the `Authorization: Bearer <token>` header. For WebSockets and Server-Sent Events, where browsers cannot set headers, the token is also accepted from the `access_token` query string parameter, **only on hub endpoints**.
+
+## 🍪 Cookie Authentication
 
 ```csharp
-using WART_Core.Middleware;
-
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddWartMiddleware(); // No authentication
-}
-
-public void Configure(IApplicationBuilder app)
-{
-    app.UseWartMiddleware();
-}
+builder.Services.AddWartMiddleware(HubType.CookieAuthentication);
+// ...
+app.UseWartMiddleware(HubType.CookieAuthentication);
 ```
 
-### Using JWT Authentication
+Controllers extend `WartControllerCookie` and use `IHubContext<WartHubCookie>`.
+The authentication scheme is `WartCookieAuth` and the cookie is named `WART.AuthCookie` (1 hour, sliding expiration).
+Your application signs users in with that scheme; to customize the login and access-denied paths, call `AddCookieMiddleware(loginPath, accessDeniedPath)` from `WART_Core.Authentication.Cookie`.
+
+> ⚠️ Data Protection keys are persisted to a `keys` folder next to the application binaries. In production (containers, multiple instances) configure a shared, protected key store.
+
+## 🔌 Minimal API Support
+Add `UseWart()` to an endpoint or a route group. No base controller is needed.
 
 ```csharp
-services.AddWartMiddleware(hubType: HubType.JwtAuthentication, tokenKey: "your_secret_key");
-app.UseWartMiddleware(HubType.JwtAuthentication);
-```
-
-Extend from `WartControllerJwt`:
-
-```csharp
-public class TestController : WartControllerJwt
-{
-    public TestController(IHubContext<WartHubJwt> hubContext, ILogger<WartControllerJwt> logger)
-        : base(hubContext, logger) { }
-}
-```
-
-### Custom Hub Names
-You can specify custom hub routes:
-
-```csharp
-app.UseWartMiddleware("customhub");
-```
-
-### Multiple Hubs
-You can configure multiple hubs at once by passing a list of hub names:
-
-```csharp
-var hubs = new[] { "orders", "products", "notifications" };
-
-app.UseWartMiddleware(hubs);
-```
-
-This is useful for separating traffic by domain.
-
-### Client Example
-#### Without authentication:
-
-```csharp
-var hubConnection = new HubConnectionBuilder()
-    .WithUrl("http://localhost:5000/warthub")
-    .Build();
-
-hubConnection.On<string>("Send", data =>
-{
-    // 'data' is a WartEvent JSON
-});
-
-await hubConnection.StartAsync();
-```
-
-#### With JWT authentication:
-
-```csharp
-var hubConnection = new HubConnectionBuilder()
-    .WithUrl("http://localhost:5000/warthub", options =>
-    {
-        options.AccessTokenProvider = () => Task.FromResult(GenerateToken());
-    })
-    .WithAutomaticReconnect()
-    .Build();
-
-hubConnection.On<string>("Send", data =>
-{
-    // Handle WartEvent JSON
-});
-
-await hubConnection.StartAsync();
-```
-
-### 🔌 Minimal API Support
-WART fully supports **Minimal APIs** via the `UseWart()` endpoint filter extension method. No base controller is needed.
-
-#### Basic usage
-
-```csharp
+using WART_Core.Enum;
 using WART_Core.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddWartMiddleware();
+builder.Services.AddWartMiddleware(HubType.JwtAuthentication, jwtKey);
 
 var app = builder.Build();
-app.UseWartMiddleware();
+app.UseWartMiddleware(HubType.JwtAuthentication);
 
 app.MapGet("/api/items", () => new[] { "item1", "item2" })
    .UseWart();
@@ -181,49 +158,77 @@ app.MapGet("/api/items", () => new[] { "item1", "item2" })
 app.MapPost("/api/items", (Item item) => item)
    .UseWart();
 
+// All endpoints of a group
+var orders = app.MapGroup("/api/v2/orders").UseWart();
+orders.MapGet("/", () => GetOrders());
+orders.MapPost("/", (Order o) => CreateOrder(o));
+
+// Exclusion and group-based dispatching
+app.MapGet("/api/health", () => "ok").UseWart().ExcludeFromWart();
+app.MapPost("/api/admin/orders", (Order o) => CreateOrder(o)).UseWart().WartGroup("admin", "managers");
+
 app.Run();
 ```
 
-#### Applying to a route group
+Request arguments are recorded by **parameter name** (e.g. `{ "item": { ... } }`).
+Injected services, `HttpContext`, `CancellationToken`, streams and uploaded files are never included.
 
-You can apply WART to all endpoints in a group at once:
-
-```csharp
-var group = app.MapGroup("/api/v2").UseWart();
-group.MapGet("/orders", () => GetOrders());
-group.MapPost("/orders", (Order o) => CreateOrder(o));
-```
-
-#### Excluding endpoints
+## 🧭 Hub Names and Multiple Hubs
+By default the hub is mapped at `/warthub`. You can choose the path, or map the same hub on several paths:
 
 ```csharp
-app.MapGet("/api/health", () => "ok")
-   .UseWart()
-   .ExcludeFromWart();
+app.UseWartMiddleware("orders-hub", HubType.JwtAuthentication);
+
+app.UseWartMiddleware(new[] { "orders", "products", "notifications" }, HubType.JwtAuthentication);
 ```
 
-#### Group-based dispatching
+All paths share the same event stream: every connected client receives every event (subject to groups).
+
+## 💻 Client Example
 
 ```csharp
-app.MapPost("/api/orders", (Order o) => CreateOrder(o))
-   .UseWart()
-   .WartGroup("admin", "managers");
+using Microsoft.AspNetCore.SignalR.Client;
+
+var hubConnection = new HubConnectionBuilder()
+    .WithUrl("https://localhost:5001/warthub", options =>
+    {
+        options.AccessTokenProvider = () => Task.FromResult(GetJwtToken());
+    })
+    .WithAutomaticReconnect()
+    .Build();
+
+hubConnection.On<string>("Send", json =>
+{
+    var wartEvent = JsonSerializer.Deserialize<WartEvent>(json);
+    Console.WriteLine($"{wartEvent.HttpMethod} {wartEvent.HttpPath}");
+});
+
+await hubConnection.StartAsync();
 ```
 
-> 💡 The `ExcludeWart` and `GroupWart` attributes work as endpoint metadata for Minimal APIs and as action filters for controllers — no breaking changes.
+A complete console client (JWT, Cookie and anonymous) is available in [`src/WART-Client`](https://github.com/engineering87/WART/tree/develop/src/WART-Client).
 
-## 🔐 Supported Authentication Modes
+## 🧾 The WartEvent Payload
+Each event is sent as a JSON string:
 
-| Mode                     | Description                                                               | Hub Class           | Required Middleware      |
-|--------------------------|---------------------------------------------------------------------------|----------------------|---------------------------|
-| **No Authentication**    | Open access without identity verification                                 | `WartHub`            | None                      |
-| **JWT (Bearer Token)**   | Authentication via JWT token in the `Authorization: Bearer <token>` header | `WartHubJwt`         | `UseJwtMiddleware()`      |
-| **Cookie Authentication**| Authentication via HTTP cookies issued after login                        | `WartHubCookie`      | `UseCookieMiddleware()`   |
+```json
+{
+  "EventId": "3f9b6f0e-2c1e-4d3c-9a57-0c2a6a3f6b21",
+  "TimeStamp": "2026-12-09T10:15:30.123+01:00",
+  "UtcTimeStamp": "2026-12-09T09:15:30.123Z",
+  "HttpMethod": "POST",
+  "HttpPath": "/api/orders",
+  "RemoteAddress": "203.0.113.10",
+  "JsonRequestPayload": { "order": { "id": 42, "item": "book" } },
+  "JsonResponsePayload": { "id": 42, "item": "book", "status": "created" },
+  "ExtraInfo": ""
+}
+```
 
-> ⚙️ Authentication mode is selected through the `HubType` configuration in the application startup.
+On .NET clients, deserialize it into `WART_Core.Entity.WartEvent` and use `GetRequestObject<T>()` / `GetResponseObject<T>()` to read the payloads as typed objects.
 
-### 🚫 Excluding APIs from Event Propagation
-There might be scenarios where you want to exclude specific APIs from propagating events to connected clients. This can be particularly useful when certain endpoints should not trigger updates, notifications, or other real-time messages through SignalR. To achieve this, you can use a custom filter called `ExcludeWartAttribute`. By decorating the desired API endpoints with this attribute, you can prevent them from being included in the SignalR event propagation logic, for example:
+## 🚫 Excluding APIs from Event Propagation
+Decorate an action (or a whole controller) with `[ExcludeWart]` to prevent it from generating events, for example for endpoints that return sensitive data:
 
 ```csharp
 [HttpGet("{id}")]
@@ -231,17 +236,16 @@ There might be scenarios where you want to exclude specific APIs from propagatin
 public ActionResult<TestEntity> Get(int id)
 {
     var item = Items.FirstOrDefault(x => x.Id == id);
-    if (item == null)
-    {
-        return NotFound();
-    }
-    return item;
+    return item is null ? NotFound() : item;
 }
 ```
 
-### 👥 Group-based Event Dispatching
-WART enables sending API events to specific groups in SignalR by specifying the group name in the query string. This approach allows for flexible and targeted event broadcasting, ensuring that only the intended group of clients receives the event. 
-By decorating an API method with `[GroupWart("group_name")]`, it is possible to specify the SignalR group name to which the dispatch of specific events for that API is restricted. This ensures that only the clients subscribed to the specified group ("SampleGroupName") will receive the related events, allowing for targeted, group-based communication in a SignalR environment.
+For Minimal APIs use `.ExcludeFromWart()`.
+
+## 👥 Group-based Event Dispatching
+Events can be restricted to one or more SignalR groups.
+
+**Server side:** decorate the action with `[GroupWart]` (Minimal APIs: `.WartGroup(...)`). Pass all groups in a single attribute:
 
 ```csharp
 [HttpPost]
@@ -253,22 +257,71 @@ public ActionResult<TestEntity> Post([FromBody] TestEntity entity)
 }
 ```
 
-By appending `?WartGroup=group_name` to the URL, the library enables dispatching events from individual APIs to a specific SignalR group, identified by `group_name`. This allows for granular control over which clients receive the event, leveraging SignalR’s built-in group functionality.
+**Client side:** join a group by adding `WartGroup` to the hub URL:
 
-### 📦 NuGet
-The library is available on [NuGet](https://www.nuget.org/packages/WART-Core/).
+```csharp
+.WithUrl("https://localhost:5001/warthub?WartGroup=SampleGroupName", options => { ... })
+```
 
-### 🤝 Contributing
-Contributions are welcome!
-Steps to get started:
+Only clients connected to that group receive the event; actions without `[GroupWart]` are broadcast to all clients.
+Group subscription requires an **authenticated** connection (JWT or Cookie hub). Any authenticated client can join any group, so do not use groups as an authorization boundary.
 
- * [Setting up Git](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)
+## 📬 Delivery Semantics
+- Events are queued in memory and sent by a background worker, so API responses are never delayed by SignalR.
+- While no client is connected, events are kept in the queue and delivered when the first client connects.
+- The queue holds at most **10,000** events; when it is full the **oldest** events are dropped.
+- A failed send is retried up to **5** times with exponential backoff (200 ms, doubling at each attempt), then dropped.
+- The queue is per process: in a scaled-out deployment, each instance broadcasts its own events (use a SignalR backplane such as Azure SignalR or Redis to reach clients connected to other instances).
+
+## 🔐 Security Considerations
+WART broadcasts request arguments, response bodies, paths and client IP addresses. Treat the hub as a sensitive data feed:
+
+- **Always use an authenticated hub** (`HubType.JwtAuthentication` or `HubType.CookieAuthentication`). The unauthenticated mode (`HubType.NoAuthentication`, `AddWartMiddleware()`, `UseWartMiddleware()` without a hub type) is **obsolete** and lets any anonymous client receive all events.
+- Every authenticated client receives every event that is not group-restricted: exclude endpoints that handle secrets or personal data with `[ExcludeWart]`.
+- Event payloads are never written to logs; the worker logs only event id, method and path at `Debug` level.
+- Detailed SignalR errors are sent to clients only in the `Development` environment.
+- An undefined `HubType` value throws at startup instead of falling back to the unauthenticated hub.
+
+| Mode | Hub class | Controller base class | Status |
+|---|---|---|---|
+| JWT (Bearer token) | `WartHubJwt` | `WartControllerJwt` | ✅ Recommended |
+| Cookie | `WartHubCookie` | `WartControllerCookie` | ✅ Recommended |
+| No authentication | `WartHub` | `WartController` | ⚠️ Obsolete, local development only |
+
+## ⬆️ Upgrading to 8.0
+Version 8.0 contains security hardening and bug fixes with these breaking changes:
+
+- `WartEvent` can now be deserialized with `System.Text.Json` on the client (it previously failed).
+
+- JWT signing keys shorter than 32 bytes are rejected at startup.
+- JWT tokens without `exp` are rejected; `nbf` is now validated.
+- The `access_token` query string parameter is accepted only on hub endpoints, not on regular API calls.
+- An undefined `HubType` value throws `ArgumentOutOfRangeException`.
+- Minimal API request payload keys are parameter names instead of `arg0`, `arg1`, ...
+- `CancellationToken`, `HttpContext`, injected services, streams and files are no longer part of the request payload (previously they caused the whole payload to be empty).
+- The event queue is bounded (10,000 events, oldest dropped).
+- Event payloads are no longer logged, and successful sends are logged at `Debug` instead of `Information`.
+
+## 🛠️ Building and Testing
+
+```bash
+dotnet build src/WART-WebApiRealTime.sln
+dotnet test --solution src/WART-WebApiRealTime.sln
+```
+
+The repository includes sample apps for controllers ([`src/WART-WebApiRealTime`](https://github.com/engineering87/WART/tree/develop/src/WART-WebApiRealTime)) and Minimal APIs ([`src/WART-MinimalApi`](https://github.com/engineering87/WART/tree/develop/src/WART-MinimalApi)).
+The logo assets in [`assets`](https://github.com/engineering87/WART/tree/develop/assets) are generated by `dotnet run assets/generate-logo.cs`.
+
+## 🤝 Contributing
+Contributions are welcome! Steps to get started:
+
+ * [Set up Git](https://docs.github.com/en/get-started/getting-started-with-git/set-up-git)
  * [Fork the repository](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo)
- * [Open an issue](https://github.com/engineering87/WART/issues) if you encounter a bug or have a suggestion for improvements/features
- * Submit a Pull Request.
+ * [Open an issue](https://github.com/engineering87/WART/issues) if you find a bug or have a suggestion
+ * Submit a pull request. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) and are checked by commitlint.
 
-### 📄 License
-WART source code is available under MIT License, see license in the source.
+## 📄 License
+WART is available under the [MIT License](https://github.com/engineering87/WART/blob/develop/LICENSE).
 
-### 📬 Contact
-Please contact at francesco.delre[at]protonmail.com for any details.
+## 📬 Contact
+Please contact francesco.delre[at]protonmail.com for any details.
