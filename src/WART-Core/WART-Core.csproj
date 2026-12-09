@@ -41,7 +41,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>8.0.0: security hardening (JWT validation, query-string tokens only on hub endpoints, no payloads in logs, sensitive values redacted from events, detailed errors only in Development), bounded event queue, fixed request payload capture and WartEvent deserialization. Contains breaking changes: see "Upgrading to 8.0" in the README.</PackageReleaseNotes>
+    <PackageReleaseNotes>8.0.0: security hardening (stricter JWT validation, query-string tokens only on hub endpoints, sensitive values redacted from events, no payloads in logs). New: HTTP status code in events, configurable queue capacity, opt-in endpoint selection with [IncludeWart], options validated at startup. Fixes for Minimal API only applications, request payload capture and WartEvent deserialization. Contains breaking changes: see https://engineering87.github.io/WART/guide/upgrading.html</PackageReleaseNotes>
   </PropertyGroup>
 
   <!-- Source Link and symbols (the .NET SDK includes Source Link for GitHub) -->
@@ -69,7 +69,8 @@
 
   <ItemGroup>
     <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <!-- NuGet-specific README: nuget.org does not render the Mermaid diagram and the HTML of the repository README -->
+    <None Update="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
