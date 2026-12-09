@@ -1,0 +1,66 @@
+version: 2
+
+updates:
+  # NuGet packages of all projects (and the local dotnet tools manifest)
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      # Major versions of these packages follow .NET releases (11.x requires .NET 11):
+      # upgrade together with the target framework.
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types: ['version-update:semver-major']
+      - dependency-name: Microsoft.Extensions.*
+        update-types: ['version-update:semver-major']
+    groups:
+      aspnetcore:
+        patterns:
+          - Microsoft.AspNetCore.*
+          - Microsoft.Extensions.*
+      identity-model:
+        patterns:
+          - Microsoft.IdentityModel.*
+          - System.IdentityModel.*
+      test:
+        patterns:
+          - xunit*
+          - Microsoft.NET.Test.Sdk
+          - Microsoft.Testing.*
+          - Moq
+      tools:
+        patterns:
+          - docfx
+          - Swashbuckle.*
+
+  # .NET SDK version in global.json
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      # Stay on the .NET 10 LTS SDK; move to a new major deliberately.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # GitHub Actions used by the workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - '*'

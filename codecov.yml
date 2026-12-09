@@ -1,0 +1,21 @@
+# Codecov configuration: https://docs.codecov.com/docs/codecov-yaml
+coverage:
+  status:
+    project:
+      default:
+        target: auto     # do not drop below the coverage of the base commit
+        threshold: 1%    # small fluctuations are allowed
+    patch:
+      default:
+        target: 70%      # new and changed lines should be tested
+        informational: true
+
+ignore:
+  - "src/WART-Client"
+  - "src/WART-MinimalApi"
+  - "src/WART-WebApiRealTime"
+  - "src/WART-Tests"
+
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true

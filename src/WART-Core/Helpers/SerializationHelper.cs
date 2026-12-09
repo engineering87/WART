@@ -1,8 +1,11 @@
 ﻿// (c) 2024 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System;
 using System.Text.Json.Serialization;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using WART_Core.Configuration;
+using WART_Core.Filters;
 
 namespace WART_Core.Helpers
 {
@@ -14,8 +17,52 @@ namespace WART_Core.Helpers
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             PropertyNameCaseInsensitive = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            // Avoid losing the whole payload when an object graph contains cycles.
+            ReferenceHandler = ReferenceHandler.IgnoreCycles,
+            // Properties marked with [WartSensitive] are always written as WartOptions.RedactedValue.
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RedactSensitiveMembers } }
         };
+
+        private static void RedactSensitiveMembers(JsonTypeInfo typeInfo)
+        {
+            if (typeInfo.Kind != JsonTypeInfoKind.Object)
+                return;
+
+            foreach (var property in typeInfo.Properties)
+            {
+                var sensitive = property.AttributeProvider?
+                    .IsDefined(typeof(WartSensitiveAttribute), inherit: true) == true;
+
+                if (sensitive)
+                {
+                    property.CustomConverter = (JsonConverter)Activator.CreateInstance(
+                        typeof(RedactedValueConverter<>).MakeGenericType(property.PropertyType));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Writes <see cref="WartOptions.RedactedValue"/> instead of the value.
+        /// </summary>
+        private sealed class RedactedValueConverter<T> : JsonConverter<T>
+        {
+            public override bool HandleNull => true;
+
+            public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                reader.Skip();
+                return default;
+            }
+
+            public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+                => writer.WriteStringValue(WartOptions.RedactedValue);
+        }
+
+        /// <summary>
+        /// The shared serializer options used by WART.
+        /// </summary>
+        internal static JsonSerializerOptions Options => DefaultOptions;
 
         /// <summary>
         /// Serializes the given object to a JSON string using default serialization options.

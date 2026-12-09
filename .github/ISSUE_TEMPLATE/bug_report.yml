@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For security vulnerabilities, please use a [private advisory](https://github.com/engineering87/WART/security/advisories/new) instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: A minimal project or code snippet is the fastest way to a fix.
+      render: csharp
+    validations:
+      required: true
+  - type: input
+    id: wart-version
+    attributes:
+      label: WART version
+      placeholder: "8.0.0"
+    validations:
+      required: true
+  - type: input
+    id: dotnet-version
+    attributes:
+      label: .NET version
+      placeholder: "10.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: hub-type
+    attributes:
+      label: Hub type
+      options:
+        - JwtAuthentication
+        - CookieAuthentication
+        - NoAuthentication
+    validations:
+      required: true
+  - type: dropdown
+    id: api-style
+    attributes:
+      label: API style
+      options:
+        - Controllers
+        - Minimal APIs
+        - Both
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or exception
+      render: text

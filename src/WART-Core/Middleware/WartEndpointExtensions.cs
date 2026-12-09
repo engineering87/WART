@@ -1,5 +1,5 @@
 // (c) 2024-2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -42,6 +42,18 @@ namespace WART_Core.Middleware
         public static RouteHandlerBuilder ExcludeFromWart(this RouteHandlerBuilder builder)
         {
             return builder.WithMetadata(new ExcludeWartAttribute());
+        }
+
+        /// <summary>
+        /// Marks a Minimal API endpoint, or all the endpoints of a route group, as generating WART events when
+        /// <see cref="Configuration.WartOptions.EndpointSelection"/> is <see cref="Configuration.WartEndpointSelection.OptIn"/>.
+        /// The endpoint must also use <see cref="UseWart(RouteHandlerBuilder)"/>.
+        /// </summary>
+        /// <param name="builder">The route handler or route group builder.</param>
+        /// <returns>The builder for chaining.</returns>
+        public static TBuilder IncludeInWart<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
+        {
+            return builder.WithMetadata(new IncludeWartAttribute());
         }
 
         /// <summary>

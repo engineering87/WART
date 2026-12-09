@@ -1,8 +1,5 @@
 name: Commit Lint
-permissions:
-  contents: read
-  pull-requests: write
-  
+
 on:
   pull_request:
     branches:
@@ -13,14 +10,20 @@ on:
       - main
       - develop
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   commit-lint:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # commitlint needs the commit range
 
       - name: Run Commit Lint
-        uses: wagoid/commitlint-github-action@v5
+        uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6
         with:
-          configFile: commitlint.config.js
+          configFile: commitlint.config.mjs

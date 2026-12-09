@@ -1,0 +1,146 @@
+name: Release
+
+# Publishes WART-Core to NuGet and creates a GitHub release when a version tag is pushed.
+# Tags with or without the "v" prefix are accepted (the repository history uses "7.1.0"):
+#   git tag 8.0.0 && git push origin 8.0.0
+#
+# One-time setup (NuGet trusted publishing, no long-lived API key):
+#   1. nuget.org > account > Trusted Publishing > add a policy for repository
+#      engineering87/WART, workflow file "release.yml", environment "nuget".
+#   2. GitHub > Settings > Secrets and variables > Actions: add secret NUGET_USER
+#      with the nuget.org user name (profile name, not e-mail).
+#   3. GitHub > Settings > Environments: create "nuget" (optionally with required reviewers).
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: src/WART-WebApiRealTime.sln
+  PROJECT: src/WART-Core/WART-Core.csproj
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write      # sign the build provenance attestation
+      attestations: write  # store the attestation
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Check that the tag matches the project version
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(dotnet msbuild "$PROJECT" -getProperty:Version)
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::error::Tag $TAG does not match <Version>$version</Version> in $PROJECT"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: dotnet restore ${{ env.SOLUTION }} --locked-mode
+
+      - name: Build
+        run: dotnet build ${{ env.SOLUTION }} --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution ${{ env.SOLUTION }} --configuration Release --no-build
+
+      - name: Pack
+        run: dotnet pack ${{ env.PROJECT }} --configuration Release --no-build --output artifacts
+
+      # Signed SLSA build provenance: anyone can verify that the package was built by this
+      # workflow from this repository with "gh attestation verify <file> --repo engineering87/WART".
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+      - name: Add provenance to the release assets
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: cp "$BUNDLE" "artifacts/WART-Core.$VERSION.intoto.jsonl"
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-package
+          path: artifacts/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: write   # create the GitHub release
+      id-token: write   # NuGet trusted publishing (OIDC)
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-package
+          path: artifacts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "$NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "WART $VERSION" \
+            --generate-notes \
+            "${prerelease[@]}"

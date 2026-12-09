@@ -1,5 +1,5 @@
 // (c) 2025 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using WART_Core.Entity;
 using WART_Core.Services;
 
@@ -145,8 +145,41 @@ namespace WART_Tests.Services
             queue.Complete(expected);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-                async () => await queue.ReadAllAsync().GetAsyncEnumerator().MoveNextAsync());
+                async () => await queue.ReadAllAsync(TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken).MoveNextAsync());
             Assert.Same(expected, ex);
+        }
+
+        [Fact]
+        public void Queue_Is_Bounded_And_Drops_Oldest()
+        {
+            var queue = new WartEventQueueService(capacity: 2);
+            var first = MakeEvent();
+            var second = MakeEvent();
+            var third = MakeEvent();
+
+            queue.Enqueue(first);
+            queue.Enqueue(second);
+            queue.Enqueue(third);
+
+            Assert.Equal(2, queue.Count);
+            Assert.True(queue.TryDequeue(out var a));
+            Assert.Same(second, a);
+            Assert.True(queue.TryDequeue(out var b));
+            Assert.Same(third, b);
+        }
+
+        [Fact]
+        public void Default_Capacity_Is_Applied()
+        {
+            Assert.Equal(WartEventQueueService.DefaultCapacity, new WartEventQueueService().Capacity);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void Invalid_Capacity_Throws(int capacity)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new WartEventQueueService(capacity));
         }
 
         [Fact]
@@ -161,7 +194,7 @@ namespace WART_Tests.Services
             queue.Complete();
 
             var items = new List<WartEventWithFilters>();
-            await foreach (var item in queue.ReadAllAsync())
+            await foreach (var item in queue.ReadAllAsync(TestContext.Current.CancellationToken))
             {
                 items.Add(item);
             }

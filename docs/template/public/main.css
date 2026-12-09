@@ -1,0 +1,70 @@
+/* WART documentation theme, on top of the DocFX "modern" template. */
+
+:root {
+  --wart-blue: #0159df;
+  --wart-blue-light: #629ffc;
+}
+
+[data-bs-theme="light"] {
+  --bs-link-color: var(--wart-blue);
+  --bs-link-color-rgb: 1, 89, 223;
+  --bs-link-hover-color: #01449f;
+  --bs-primary: var(--wart-blue);
+  --bs-primary-rgb: 1, 89, 223;
+}
+
+[data-bs-theme="dark"] {
+  --bs-link-color: var(--wart-blue-light);
+  --bs-link-color-rgb: 98, 159, 252;
+  --bs-link-hover-color: #9cc2fd;
+  --bs-primary: var(--wart-blue-light);
+  --bs-primary-rgb: 98, 159, 252;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--wart-blue);
+  --bs-btn-border-color: var(--wart-blue);
+  --bs-btn-hover-bg: #01449f;
+  --bs-btn-hover-border-color: #01449f;
+  --bs-btn-active-bg: #01449f;
+}
+
+/* Navbar logo */
+#logo {
+  height: 32px;
+  margin-right: 0.5rem;
+}
+
+/* Landing page */
+.wart-hero {
+  text-align: center;
+  padding: 2.5rem 0 1.5rem;
+}
+
+.wart-hero-logo {
+  width: 280px;
+  max-width: 70%;
+}
+
+[data-bs-theme="light"] .wart-hero-logo.wart-dark,
+[data-bs-theme="dark"] .wart-hero-logo.wart-light {
+  display: none;
+}
+
+.wart-tagline {
+  font-size: 1.35rem;
+  margin: 1.5rem 0;
+  color: var(--bs-secondary-color);
+}
+
+.wart-actions .btn {
+  margin: 0.25rem;
+}
+
+.wart-features {
+  margin: 1rem 0 2rem;
+}
+
+.wart-features .card {
+  border-top: 3px solid var(--wart-blue-light);
+}

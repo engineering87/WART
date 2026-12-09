@@ -1,10 +1,12 @@
 // (c) 2024 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using WART_Core.Middleware;
 using WART_Api;
 using Microsoft.Extensions.DependencyInjection;
+
+#pragma warning disable CS0618 // The obsolete no-auth overloads are still supported and tested on purpose
 
 namespace WART_Tests.Middleware
 {
@@ -33,7 +35,7 @@ namespace WART_Tests.Middleware
 
                 // Act
                 var client = builder.CreateClient();
-                var response = await client.GetAsync("/signalr");
+                var response = await client.GetAsync("/signalr", TestContext.Current.CancellationToken);
             });
 
             // Assert

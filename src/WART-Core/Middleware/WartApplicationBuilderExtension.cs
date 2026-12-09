@@ -1,6 +1,9 @@
 // (c) 2021 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +29,36 @@ namespace WART_Core.Middleware
                 .ToList();
 
         /// <summary>
+        /// Rejects undefined <see cref="HubType"/> values instead of silently
+        /// falling back to the unauthenticated hub.
+        /// </summary>
+        private static void ValidateHubType(HubType hubType)
+        {
+            if (!global::System.Enum.IsDefined(hubType))
+                throw new ArgumentOutOfRangeException(nameof(hubType), hubType, "Unsupported WART hub type.");
+        }
+
+        /// <summary>
+        /// Maps the controllers only when the application registered them (AddControllers, AddMvc, ...):
+        /// applications that use only Minimal APIs do not have to register MVC.
+        /// </summary>
+        private static void MapControllersIfRegistered(IEndpointRouteBuilder endpoints)
+        {
+            if (endpoints.ServiceProvider.GetService<ApplicationPartManager>() is not null)
+                endpoints.MapControllers();
+        }
+
+        /// <summary>
+        /// Maps the JWT hub and records its path, so the JWT handler accepts
+        /// query-string tokens only for hub requests.
+        /// </summary>
+        private static void MapJwtHub(IEndpointRouteBuilder endpoints, string path)
+        {
+            endpoints.ServiceProvider.GetService<WartHubPathRegistry>()?.Add(path);
+            endpoints.MapHub<WartHubJwt>(path);
+        }
+
+        /// <summary>
         /// Configures and adds the WART middleware to the IApplicationBuilder.
         /// This method sets up the default SignalR hub (warthub) without authentication.
         /// </summary>
@@ -49,7 +82,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 endpoints.MapHub<WartHub>(NormalizeHubPath(DefaultHubName));
             });
 
@@ -66,19 +99,20 @@ namespace WART_Core.Middleware
         /// <returns>The updated IApplicationBuilder to continue configuration.</returns>
         public static IApplicationBuilder UseWartMiddleware(this IApplicationBuilder app, HubType hubType)
         {
+            ValidateHubType(hubType);
+
             app.UseForwardedHeaders();
             app.UseResponseCompression();
             app.UseRouting();
 
             switch(hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     {
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHub>(NormalizeHubPath(DefaultHubName));
                         });
                         break;
@@ -89,8 +123,8 @@ namespace WART_Core.Middleware
                         app.UseJwtMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
-                            endpoints.MapHub<WartHubJwt>(NormalizeHubPath(DefaultHubName));
+                            MapControllersIfRegistered(endpoints);
+                            MapJwtHub(endpoints, NormalizeHubPath(DefaultHubName));
                         });
                         break;
                     }
@@ -99,7 +133,7 @@ namespace WART_Core.Middleware
                         app.UseCookieMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHubCookie>(NormalizeHubPath(DefaultHubName));
                         });
                         break;
@@ -138,7 +172,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 endpoints.MapHub<WartHub>(NormalizeHubPath(hubName));
             });
 
@@ -180,7 +214,7 @@ namespace WART_Core.Middleware
 
             app.UseEndpoints(endpoints =>
             {
-                endpoints.MapControllers();
+                MapControllersIfRegistered(endpoints);
                 foreach (var path in unique)
                     endpoints.MapHub<WartHub>(path);
             });
@@ -201,6 +235,7 @@ namespace WART_Core.Middleware
         {
             if (string.IsNullOrWhiteSpace(hubName))
                 throw new ArgumentException("Invalid hub name");
+            ValidateHubType(hubType);
 
             app.UseForwardedHeaders();
             app.UseResponseCompression();
@@ -208,13 +243,12 @@ namespace WART_Core.Middleware
 
             switch (hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     {
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHub>(NormalizeHubPath(hubName));
                         });
                         break;
@@ -225,8 +259,8 @@ namespace WART_Core.Middleware
                         app.UseJwtMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
-                            endpoints.MapHub<WartHubJwt>(NormalizeHubPath(hubName));
+                            MapControllersIfRegistered(endpoints);
+                            MapJwtHub(endpoints, NormalizeHubPath(hubName));
                         });
                         break;
                     }
@@ -235,7 +269,7 @@ namespace WART_Core.Middleware
                         app.UseCookieMiddleware();
                         app.UseEndpoints(endpoints =>
                         {
-                            endpoints.MapControllers();
+                            MapControllersIfRegistered(endpoints);
                             endpoints.MapHub<WartHubCookie>(NormalizeHubPath(hubName));
                         });
                         break;
@@ -259,6 +293,7 @@ namespace WART_Core.Middleware
         public static IApplicationBuilder UseWartMiddleware(this IApplicationBuilder app, IEnumerable<string> hubNameList, HubType hubType)
         {
             ArgumentNullException.ThrowIfNull(hubNameList);
+            ValidateHubType(hubType);
 
             var paths = GetDistinctPaths(hubNameList);
 
@@ -268,12 +303,11 @@ namespace WART_Core.Middleware
 
             switch (hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
                             endpoints.MapHub<WartHub>(path);
                     });
@@ -284,9 +318,9 @@ namespace WART_Core.Middleware
                     app.UseJwtMiddleware();
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
-                            endpoints.MapHub<WartHubJwt>(path);
+                            MapJwtHub(endpoints, path);
                     });
                     break;
 
@@ -294,7 +328,7 @@ namespace WART_Core.Middleware
                     app.UseCookieMiddleware();
                     app.UseEndpoints(endpoints =>
                     {
-                        endpoints.MapControllers();
+                        MapControllersIfRegistered(endpoints);
                         foreach (var path in paths)
                             endpoints.MapHub<WartHubCookie>(path);
                     });

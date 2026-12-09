@@ -1,5 +1,5 @@
 // (c) 2025 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Builder;
@@ -13,6 +13,8 @@ namespace WART_MinimalApi.Endpoints
     /// <summary>
     /// Minimal API endpoint definitions equivalent to TestController in WART-Api.
     /// Demonstrates WART integration using the UseWart() endpoint filter.
+    /// The endpoints that change data are marked with IncludeInWart(): with
+    /// WartOptions.EndpointSelection = OptIn only they generate events.
     /// </summary>
     public static class TestEndpoints
     {
@@ -41,13 +43,14 @@ namespace WART_MinimalApi.Endpoints
             .UseWart()
             .ExcludeFromWart();
 
-            // POST /api/test — creates an item (WART with group-based dispatching)
+            // POST /api/test — creates an item (WART with group-based dispatching, event with status code 201)
             group.MapPost("/", (TestEntity entity) =>
             {
                 Items.Add(entity);
-                return Results.Ok(entity);
+                return Results.Created($"/api/test/{entity.Id}", entity);
             })
             .UseWart()
+            .IncludeInWart()
             .WartGroup("SampleGroupName");
 
             // PATCH /api/test/{id} — partially updates an item
@@ -61,7 +64,8 @@ namespace WART_MinimalApi.Endpoints
                 item.Param = entity.Param;
                 return Results.Ok(item);
             })
-            .UseWart();
+            .UseWart()
+            .IncludeInWart();
 
             // PUT /api/test/{id} — fully updates an item
             group.MapPut("/{id:int}", (int id, TestEntity entity) =>
@@ -74,7 +78,8 @@ namespace WART_MinimalApi.Endpoints
                 item.Param = entity.Param;
                 return Results.Ok(item);
             })
-            .UseWart();
+            .UseWart()
+            .IncludeInWart();
 
             // DELETE /api/test/{id} — deletes an item
             group.MapDelete("/{id:int}", (int id) =>
@@ -87,7 +92,8 @@ namespace WART_MinimalApi.Endpoints
                 Items.Remove(item);
                 return Results.Ok(item);
             })
-            .UseWart();
+            .UseWart()
+            .IncludeInWart();
         }
     }
 }

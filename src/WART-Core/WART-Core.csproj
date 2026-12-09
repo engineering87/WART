@@ -1,41 +1,76 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Build -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>WART_Core</RootNamespace>
+    <AssemblyName>WART-Core</AssemblyName>
+    <Version>8.0.0</Version>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <!-- Ship XML docs so consumers get IntelliSense; not every public member is documented yet. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <!-- Quality gates -->
+  <PropertyGroup>
+    <!-- The library builds without warnings: keep it that way. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Report known vulnerabilities in direct and transitive dependencies during restore. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- Fail the pack when the public API breaks compatibility with the baseline release.
+         After publishing a new major version, move the baseline to it. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>7.1.0</PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <!-- Package metadata -->
+  <PropertyGroup>
+    <PackageId>WART-Core</PackageId>
+    <Title>WART - WebAPI Real Time</Title>
+    <Product>WART</Product>
     <Authors>Francesco Del Re</Authors>
     <Company>Francesco Del Re</Company>
-    <Description>Transforms REST APIs into SignalR events, bringing real-time interaction to your applications</Description>
-    <Copyright>MIT</Copyright>
-    <PackageProjectUrl>https://github.com/engineering87/WART</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/engineering87/WART</RepositoryUrl>
-    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-    <PackageLicenseExpression></PackageLicenseExpression>
-    <Version>7.1.0</Version>
+    <Copyright>Copyright (c) 2019-2026 Francesco Del Re</Copyright>
+    <Description>Forwards ASP.NET Core Web API calls (Controllers and Minimal APIs) to SignalR hubs as real-time events with request and response details. Hubs are secured with JWT or Cookie authentication.</Description>
+    <PackageTags>signalr;realtime;real-time;webapi;rest;aspnetcore;minimal-api;events;websocket;jwt</PackageTags>
+    <PackageProjectUrl>https://engineering87.github.io/WART/</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>8.0.0: security hardening (stricter JWT validation, query-string tokens only on hub endpoints, sensitive values redacted from events, no payloads in logs). New: HTTP status code in events, configurable queue capacity, opt-in endpoint selection with [IncludeWart], options validated at startup. Fixes for Minimal API only applications, request payload capture and WartEvent deserialization. Contains breaking changes: see https://engineering87.github.io/WART/guide/upgrading.html</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <!-- Source Link and symbols (the .NET SDK includes Source Link for GitHub) -->
+  <PropertyGroup>
+    <RepositoryUrl>https://github.com/engineering87/WART</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(TF_BUILD)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Duende.AspNetCore.Authentication.OAuth2Introspection" Version="7.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" />
+    <InternalsVisibleTo Include="WART-Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\icon.png">
-      <Pack>True</Pack>
-      <PackagePath></PackagePath>
-    </None>
-    <None Include="..\..\README.md">
-      <Pack>True</Pack>
-      <PackagePath>\</PackagePath>
-    </None>
-    <None Include="..\LICENSE.txt">
-      <Pack>True</Pack>
-      <PackagePath></PackagePath>
-    </None>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
+    <!-- NuGet-specific README: nuget.org does not render the Mermaid diagram and the HTML of the repository README -->
+    <None Update="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

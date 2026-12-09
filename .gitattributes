@@ -1,0 +1,22 @@
+# Normalize line endings: LF in the repository, native line endings in working copies.
+* text=auto
+
+# Windows-only files keep CRLF
+*.sln  text eol=crlf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+# Shell scripts must keep LF
+*.sh   text eol=lf
+
+# Binary files
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.dll  binary
+*.nupkg binary
+*.snupkg binary
+
+# Language hints for GitHub diffs
+*.cs   diff=csharp

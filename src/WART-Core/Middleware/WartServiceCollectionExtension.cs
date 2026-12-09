@@ -1,5 +1,5 @@
 // (c) 2021 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -50,19 +50,13 @@ namespace WART_Core.Middleware
             services.AddLogging(configure => configure.AddConsole());
 
             // Register WART event queue as a singleton service.
-            services.TryAddSingleton<WartEventQueueService>();
+            services.AddWartCore();
 
             // Register the WART event worker as a hosted service.
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WartEventWorker<WartHub>>());
 
             // Configure SignalR with custom options.
-            services.AddSignalR(options =>
-            {
-                options.EnableDetailedErrors = true;
-                options.HandshakeTimeout = TimeSpan.FromSeconds(15);
-                options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-            });
+            services.AddWartSignalR();
 
             // Configure response compression for specific MIME types.
             services.AddResponseCompression(opts =>
@@ -89,10 +83,12 @@ namespace WART_Core.Middleware
         public static IServiceCollection AddWartMiddleware(this IServiceCollection services, HubType hubType, string tokenKey = "")
         {
             // Check the hub type to determine if authentication is required.
+            if (!global::System.Enum.IsDefined(hubType))
+                throw new ArgumentOutOfRangeException(nameof(hubType), hubType, "Unsupported WART hub type.");
+
             switch(hubType)
             {
-                default:
-#pragma warning disable CS0618 // Internal routing — intentional fallback to no-auth mode
+#pragma warning disable CS0618 // Explicit opt-in to the (obsolete) no-auth mode
                 case HubType.NoAuthentication:
                     {
                         // If no authentication is required, configure WART middleware without authentication.

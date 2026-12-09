@@ -1,15 +1,19 @@
 ﻿// (c) 2024 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.Json.Nodes;
 using WART_Core.Entity;
 using WART_Core.Filters;
+using WART_Core.Helpers;
 using WART_Core.Services;
 
 namespace WART_Core.Controllers
@@ -30,16 +34,26 @@ namespace WART_Core.Controllers
         }
 
         /// <summary>
-        /// Stores a snapshot of action arguments in <see cref="HttpContext.Items"/> 
+        /// Stores a snapshot of action arguments in <see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/>
         /// under a collision-free typed key.
         /// </summary>
         public override void OnActionExecuting(ActionExecutingContext context)
         {
-            if (context is not null)
+            if (context is not null && WartEndpointSelector.ShouldCapture(context.Filters, context.HttpContext?.RequestServices))
             {
-                var snapshot = new ReadOnlyDictionary<string, object>(
-                    new Dictionary<string, object>(context.ActionArguments)
-                );
+                // Parameters bound from DI ([FromServices]) or special sources (CancellationToken, IFormFile, ...)
+                // are not part of the request payload and are frequently not serializable.
+                var skipped = new HashSet<string>(
+                    (context.ActionDescriptor?.Parameters ?? [])
+                        .Where(p => IsNonPayloadBindingSource(p.BindingInfo?.BindingSource))
+                        .Select(p => p.Name),
+                    StringComparer.Ordinal);
+
+                var snapshot = new ReadOnlyDictionary<string, JsonNode>(
+                    RequestArgumentsHelper.BuildSnapshot(
+                        context.ActionArguments,
+                        (name, _) => skipped.Contains(name)));
+
                 context.HttpContext.Items[ItemsRequestKey] = snapshot;
             }
 
@@ -54,10 +68,9 @@ namespace WART_Core.Controllers
         {
             if (context?.Result is ObjectResult objectResult)
             {
-                // Opt-out if ExcludeWartAttribute is present
-                var excluded = context.Filters.OfType<ExcludeWartAttribute>().Any();
-
-                if (!excluded && context.HttpContext.Items.TryGetValue(ItemsRequestKey, out var snapshotObj))
+                // The snapshot exists only for endpoints that generate events (see OnActionExecuting).
+                if (WartEndpointSelector.ShouldCapture(context.Filters, context.HttpContext?.RequestServices)
+                    && context.HttpContext.Items.TryGetValue(ItemsRequestKey, out var snapshotObj))
                 {
                     var http = context.HttpContext;
 
@@ -67,7 +80,14 @@ namespace WART_Core.Controllers
                         httpMethod: http?.Request.Method,
                         httpPath: http?.Request.Path,
                         remoteAddress: http?.Connection.RemoteIpAddress?.ToString()
-                    );
+                    )
+                    {
+                        // OkObjectResult, CreatedResult, ... carry the status code; a plain ObjectResult means 200.
+                        HttpStatusCode = objectResult.StatusCode ?? http?.Response.StatusCode ?? 200
+                    };
+
+                    // Remove sensitive values before the event leaves the request.
+                    PayloadRedactor.Apply(wartEvent, http?.RequestServices);
 
                     var queue = context.HttpContext?.RequestServices.GetService<WartEventQueueService>();
                     queue?.Enqueue(new WartEventWithFilters(wartEvent, [.. context.Filters]));
@@ -76,5 +96,11 @@ namespace WART_Core.Controllers
 
             base.OnActionExecuted(context);
         }
+
+        private static bool IsNonPayloadBindingSource(BindingSource source)
+            => source is not null &&
+               (source == BindingSource.Services ||
+                source == BindingSource.Special ||
+                source == BindingSource.FormFile);
     }
 }

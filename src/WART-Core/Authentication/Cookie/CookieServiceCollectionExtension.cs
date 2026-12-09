@@ -1,5 +1,5 @@
 ﻿// (c) 2025 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -13,6 +13,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using WART_Core.Hubs;
+using WART_Core.Middleware;
 using WART_Core.Services;
 
 namespace WART_Core.Authentication.Cookie
@@ -61,19 +62,13 @@ namespace WART_Core.Authentication.Cookie
                 });
 
             // Register WART event queue service
-            services.TryAddSingleton<WartEventQueueService>();
+            services.AddWartCore();
 
             // Register the WART event worker for the cookie-authenticated hub
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WartEventWorker<WartHubCookie>>());
 
             // SignalR configuration
-            services.AddSignalR(options =>
-            {
-                options.EnableDetailedErrors = true;
-                options.HandshakeTimeout = TimeSpan.FromSeconds(15);
-                options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-            });
+            services.AddWartSignalR();
 
             // Compression for SignalR WebSocket/Binary transport
             services.AddResponseCompression(opts =>

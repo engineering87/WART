@@ -1,0 +1,5 @@
+# DocFX output and generated API metadata
+_site/
+obj/
+api/*.yml
+api/.manifest

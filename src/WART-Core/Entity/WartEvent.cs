@@ -1,5 +1,5 @@
 ﻿// (c) 2019 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -42,6 +42,11 @@ namespace WART_Core.Entity
         public string HttpPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// HTTP status code of the response (e.g., 200, 201, 404). 0 when unknown.
+        /// </summary>
+        public int HttpStatusCode { get; set; }
+
+        /// <summary>
         /// Remote client address (e.g., IP or "host:port") that originated the request.
         /// </summary>
         public string RemoteAddress { get; set; } = string.Empty;
@@ -69,6 +74,7 @@ namespace WART_Core.Entity
         /// Private constructor used for JSON deserialization.
         /// This constructor is necessary for deserializing a `WartEvent` object from JSON.
         /// </summary>
+        [JsonConstructor]
         private WartEvent() { }
 
         /// <summary>

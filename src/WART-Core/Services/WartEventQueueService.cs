@@ -1,5 +1,5 @@
 ﻿// (c) 2024 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,16 +11,45 @@ namespace WART_Core.Services
 {
     /// <summary>
     /// A service that manages a channel-based queue for WartEvent objects with filters.
-    /// Uses <see cref="Channel{T}"/> for efficient, non-polling async consumption.
+    /// Uses a bounded <see cref="Channel{T}"/> for efficient, non-polling async consumption.
+    /// When the capacity is reached the oldest events are dropped, so memory stays bounded
+    /// even when no SignalR client is connected for a long time.
     /// </summary>
     public class WartEventQueueService
     {
-        private readonly Channel<WartEventWithFilters> _channel =
-            Channel.CreateUnbounded<WartEventWithFilters>(new UnboundedChannelOptions
+        /// <summary>
+        /// Default maximum number of events kept in the queue.
+        /// </summary>
+        public const int DefaultCapacity = 10_000;
+
+        private readonly Channel<WartEventWithFilters> _channel;
+
+        /// <summary>
+        /// Gets the maximum number of events kept in the queue.
+        /// </summary>
+        public int Capacity { get; }
+
+        /// <summary>
+        /// Initializes a new queue with <see cref="DefaultCapacity"/>.
+        /// </summary>
+        public WartEventQueueService() : this(DefaultCapacity) { }
+
+        /// <summary>
+        /// Initializes a new queue with the given capacity.
+        /// </summary>
+        /// <param name="capacity">Maximum number of events kept; when exceeded the oldest events are dropped.</param>
+        public WartEventQueueService(int capacity)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+
+            Capacity = capacity;
+            _channel = Channel.CreateBounded<WartEventWithFilters>(new BoundedChannelOptions(capacity)
             {
+                FullMode = BoundedChannelFullMode.DropOldest,
                 SingleReader = false,
                 SingleWriter = false
             });
+        }
 
         /// <summary>
         /// Enqueues a WartEventWithFilters object to the channel.
@@ -83,6 +112,6 @@ namespace WART_Core.Services
         /// Marks the channel as complete, signaling that no more items will be written.
         /// </summary>
         /// <param name="error">An optional exception to propagate to consumers.</param>
-        public void Complete(Exception? error = null) => _channel.Writer.TryComplete(error);
+        public void Complete(Exception error = null) => _channel.Writer.TryComplete(error);
     }
 }
