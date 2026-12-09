@@ -50,10 +50,14 @@ fix: ignore CancellationToken arguments in request payloads
 
 ## Releasing (maintainers)
 
-1. Update `<Version>` and `<PackageReleaseNotes>` in `src/WART-Core/WART-Core.csproj`.
-2. Merge to the release branch and push a tag matching the version: `git tag v8.0.1 && git push origin v8.0.1`.
+1. Update `<Version>` and `<PackageReleaseNotes>` in `src/WART-Core/WART-Core.csproj`, and move the changes in `CHANGELOG.md` under the new version with the release date.
+2. Merge to the release branch and push a tag matching the version: `git tag 8.0.1 && git push origin 8.0.1` (a `v` prefix also works).
 3. The `Release` workflow tests, packs, publishes to NuGet and creates the GitHub release.
 4. After a new **major** version is published, set `<PackageValidationBaselineVersion>` to it.
+
+## Code of conduct
+
+This project follows a [code of conduct](CODE_OF_CONDUCT.md). By participating, you agree to uphold it.
 
 ## License
 

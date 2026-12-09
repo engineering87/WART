@@ -27,18 +27,21 @@ jobs:
   build-and-test:
     name: Build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Codecov upload with OIDC, no token secret needed
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # full history for Source Link and the package commit metadata
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -69,7 +72,7 @@ jobs:
 
       - name: Coverage summary
         if: matrix.os == 'ubuntu-latest'
-        uses: danielpalme/ReportGenerator-GitHub-Action@5
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # v5
         with:
           reports: TestResults/**/coverage.cobertura.xml
           targetdir: CoverageReport
@@ -81,9 +84,19 @@ jobs:
         shell: bash
         run: cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
+      # Requires the repository to be enabled on codecov.io. Pull requests from forks cannot
+      # use OIDC: the upload is skipped there without failing the build.
+      - name: Upload coverage to Codecov
+        if: matrix.os == 'ubuntu-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          files: TestResults/**/coverage.cobertura.xml
+          use_oidc: true
+          fail_ci_if_error: false
+
       - name: Upload test results and coverage
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: test-results-${{ matrix.os }}
           path: |
@@ -94,7 +107,7 @@ jobs:
 
       - name: Upload NuGet package
         if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: nuget-package
           path: |

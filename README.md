@@ -13,6 +13,8 @@
 <p align="center">
   <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/v/WART-Core?logo=nuget&label=NuGet" alt="NuGet version"></a>
   <a href="https://www.nuget.org/packages/WART-Core"><img src="https://img.shields.io/nuget/dt/WART-Core?label=downloads" alt="NuGet downloads"></a>
+  <a href="https://github.com/engineering87/WART/actions/workflows/ci.yml"><img src="https://github.com/engineering87/WART/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI"></a>
+  <a href="https://codecov.io/gh/engineering87/WART"><img src="https://codecov.io/gh/engineering87/WART/branch/develop/graph/badge.svg" alt="Code coverage"></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet" alt=".NET 10">
   <a href="https://github.com/engineering87/WART/actions/workflows/codeql.yml"><img src="https://github.com/engineering87/WART/actions/workflows/codeql.yml/badge.svg?branch=develop" alt="CodeQL"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/engineering87/WART"><img src="https://api.scorecard.dev/projects/github.com/engineering87/WART/badge" alt="OpenSSF Scorecard"></a>
@@ -343,6 +345,8 @@ Contributions are welcome! Please read the [contributing guide](https://github.c
  * [Open an issue](https://github.com/engineering87/WART/issues/new/choose) if you find a bug or have a suggestion
  * Report security vulnerabilities privately, as described in the [security policy](https://github.com/engineering87/WART/blob/develop/SECURITY.md)
  * Submit a pull request against the `develop` branch
+
+See the [changelog](https://github.com/engineering87/WART/blob/develop/CHANGELOG.md) for the changes in each version. Everyone participating in the project is expected to follow the [code of conduct](https://github.com/engineering87/WART/blob/develop/CODE_OF_CONDUCT.md).
 
 ## 📄 License
 WART is available under the [MIT License](https://github.com/engineering87/WART/blob/develop/LICENSE).

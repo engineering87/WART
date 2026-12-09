@@ -1,5 +1,5 @@
 // (c) 2025 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -126,6 +126,140 @@ namespace WART_Tests.Services
             finally
             {
                 await hub.OnDisconnectedAsync(null!);
+            }
+        }
+
+        /// <summary>
+        /// Registers a fake connected client on <see cref="ConnectedHub"/> so the worker processes the queue.
+        /// </summary>
+        private static async Task<ConnectedHub> ConnectFakeClientAsync()
+        {
+            var callerContext = new Mock<HubCallerContext>();
+            callerContext.Setup(c => c.ConnectionId).Returns("conn-" + Guid.NewGuid());
+            callerContext.Setup(c => c.Features).Returns(new Microsoft.AspNetCore.Http.Features.FeatureCollection());
+            var hub = new ConnectedHub { Context = callerContext.Object, Groups = new Mock<IGroupManager>().Object };
+            await hub.OnConnectedAsync();
+            return hub;
+        }
+
+        private static (Mock<IHubContext<ConnectedHub>> hub, Mock<IClientProxy> all, Mock<IClientProxy> group) MockHubContext()
+        {
+            var all = new Mock<IClientProxy>();
+            var group = new Mock<IClientProxy>();
+            var clients = new Mock<IHubClients>();
+            clients.Setup(c => c.All).Returns(all.Object);
+            clients.Setup(c => c.Group(It.IsAny<string>())).Returns(group.Object);
+            var hub = new Mock<IHubContext<ConnectedHub>>();
+            hub.Setup(h => h.Clients).Returns(clients.Object);
+            return (hub, all, group);
+        }
+
+        private static async Task WaitUntilAsync(Func<bool> condition)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline)
+                    throw new TimeoutException("Condition not met.");
+                await Task.Delay(20);
+            }
+        }
+
+        [Fact]
+        public async Task Failed_Send_Is_Retried_And_Then_Delivered()
+        {
+            var client = await ConnectFakeClientAsync();
+            try
+            {
+                var (hub, all, _) = MockHubContext();
+                var attempts = 0;
+                all.Setup(p => p.SendCoreAsync("Send", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
+                    .Returns(() => ++attempts == 1
+                        ? Task.FromException(new InvalidOperationException("transient"))
+                        : Task.CompletedTask);
+
+                var queue = new WartEventQueueService();
+                queue.Enqueue(MakeEvent());
+                var worker = new ConnectedHubWorker(queue, hub.Object);
+
+                using var cts = new CancellationTokenSource();
+                var run = worker.RunAsync(cts.Token);
+                await WaitUntilAsync(() => attempts >= 2);
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+                Assert.Equal(2, attempts);
+                Assert.Equal(0, queue.Count);
+            }
+            finally
+            {
+                await client.OnDisconnectedAsync(null!);
+            }
+        }
+
+        [Fact]
+        public async Task Event_In_Flight_Is_Requeued_On_Shutdown()
+        {
+            var client = await ConnectFakeClientAsync();
+            try
+            {
+                var (hub, all, _) = MockHubContext();
+                var sending = new TaskCompletionSource();
+                all.Setup(p => p.SendCoreAsync("Send", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
+                    .Returns((string _, object?[] _, CancellationToken ct) =>
+                    {
+                        sending.TrySetResult();
+                        return Task.Delay(Timeout.Infinite, ct);
+                    });
+
+                var queue = new WartEventQueueService();
+                queue.Enqueue(MakeEvent());
+                var worker = new ConnectedHubWorker(queue, hub.Object);
+
+                using var cts = new CancellationTokenSource();
+                var run = worker.RunAsync(cts.Token);
+                await sending.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                cts.Cancel();
+                await run.WaitAsync(TimeSpan.FromSeconds(10)).ContinueWith(_ => { });
+
+                // The event was not lost: it is back in the queue for the next start.
+                Assert.Equal(1, queue.Count);
+            }
+            finally
+            {
+                await client.OnDisconnectedAsync(null!);
+            }
+        }
+
+        [Fact]
+        public async Task Group_Events_Are_Sent_Only_To_The_Groups()
+        {
+            var client = await ConnectFakeClientAsync();
+            try
+            {
+                var (hub, all, group) = MockHubContext();
+                var sent = 0;
+                group.Setup(p => p.SendCoreAsync("Send", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
+                    .Returns(() => { Interlocked.Increment(ref sent); return Task.CompletedTask; });
+
+                var queue = new WartEventQueueService();
+                queue.Enqueue(MakeEvent([new GroupWartAttribute("a", "b", "a")]));
+                queue.Enqueue(MakeEvent([new ExcludeWartAttribute()]));
+                var worker = new ConnectedHubWorker(queue, hub.Object);
+
+                using var cts = new CancellationTokenSource();
+                var run = worker.RunAsync(cts.Token);
+                await WaitUntilAsync(() => queue.Count == 0 && Volatile.Read(ref sent) == 2);
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+                hub.Verify(h => h.Clients.Group("a"), Times.Once);
+                hub.Verify(h => h.Clients.Group("b"), Times.Once);
+                all.Verify(p => p.SendCoreAsync(It.IsAny<string>(), It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
+            }
+            finally
+            {
+                await client.OnDisconnectedAsync(null!);
             }
         }
 

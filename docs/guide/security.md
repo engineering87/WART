@@ -36,6 +36,16 @@ Any authenticated client can join any group. If different users must see differe
 | Fail-safe configuration | An undefined `HubType` throws at startup instead of falling back to the anonymous hub. |
 | Bounded memory | The event queue is limited to 10,000 events. |
 
+## Verifying the package
+
+Starting with 8.0.0, every package released by the [release workflow](https://github.com/engineering87/WART/blob/develop/.github/workflows/release.yml) has a signed build provenance attestation. It proves that the package was built by GitHub Actions from this repository, and that it was not modified afterwards. To verify a downloaded package with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify WART-Core.8.0.0.nupkg --repo engineering87/WART
+```
+
+The attestation is also attached to each [GitHub release](https://github.com/engineering87/WART/releases) as `WART-Core.<version>.intoto.jsonl`.
+
 ## Reporting a vulnerability
 
 Please report security issues privately through [GitHub security advisories](https://github.com/engineering87/WART/security/advisories/new) rather than public issues.
