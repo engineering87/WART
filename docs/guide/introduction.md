@@ -4,22 +4,25 @@
 
 ## How it works
 
-```text
- HTTP client                 Your ASP.NET Core application                         SignalR clients
- ───────────     ┌─────────────────────────────────────────────────────────┐     ───────────────
-                 │                                                         │
-  POST /api/ ───►│ Controller / Minimal API endpoint                       │
-  orders         │      │                                                  │
-                 │      ▼  WART filter captures request + response         │
-  ◄── 200 OK ────│ WartEvent ──► in-memory queue ──► background worker ────┼──► "Send" (JSON)
-                 │                                         │               │
-                 │                                         ▼               │
-                 │                                  SignalR hub /warthub   │
-                 └─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    client(["HTTP client"])
+    subgraph app ["Your ASP.NET Core API"]
+        endpoint["Endpoint<br/>+ WART filter"]
+        queue[("Event<br/>queue")]
+        hub{{"SignalR hub<br/>/warthub"}}
+    end
+    subscribers(["Connected<br/>clients"])
+
+    client -->|"request"| endpoint
+    endpoint -.->|"response"| client
+    endpoint -->|"WartEvent"| queue
+    queue -->|"background<br/>worker"| hub
+    hub -->|"Send(json)"| subscribers
 ```
 
 1. **Capture.** For controllers, WART overrides `OnActionExecuting` / `OnActionExecuted` in its base controllers. For Minimal APIs, the <xref:WART_Core.Filters.WartEndpointFilter> endpoint filter wraps the handler.
-2. **Build the event.** The request arguments and the response value are serialized into a <xref:WART_Core.Entity.WartEvent>, together with HTTP method, path, client address and timestamps.
+2. **Build the event.** The request arguments and the response value are serialized into a <xref:WART_Core.Entity.WartEvent>, together with HTTP method, path, status code, client address and timestamps.
 3. **Enqueue.** The event is written to the <xref:WART_Core.Services.WartEventQueueService>. The HTTP response is returned immediately: sending to SignalR never slows down your API.
 4. **Deliver.** A hosted service, <xref:WART_Core.Services.WartEventWorker`1>, reads the queue and invokes the client method `Send` on all clients, or only on the groups requested by the endpoint.
 
