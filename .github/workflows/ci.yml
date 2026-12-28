@@ -72,7 +72,7 @@ jobs:
 
       - name: Coverage summary
         if: matrix.os == 'ubuntu-latest'
-        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # v5
+        uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # v5
         with:
           reports: TestResults/**/coverage.cobertura.xml
           targetdir: CoverageReport
@@ -88,7 +88,7 @@ jobs:
       # use OIDC: the upload is skipped there without failing the build.
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: TestResults/**/coverage.cobertura.xml
           use_oidc: true
